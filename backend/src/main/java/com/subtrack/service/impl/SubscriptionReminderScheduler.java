@@ -1,8 +1,8 @@
 package com.subtrack.service.impl;
 
-import com.subtrack.model.Subscription;
-import com.subtrack.model.SubscriptionReminder;
-import com.subtrack.model.enums.SubscriptionStatus;
+import com.subtrack.entity.Subscription;
+import com.subtrack.entity.SubscriptionReminder;
+import com.subtrack.entity.enums.SubscriptionStatus;
 import com.subtrack.repository.SubscriptionReminderRepository;
 import com.subtrack.repository.SubscriptionRepository;
 import com.subtrack.service.EmailService;
@@ -69,7 +69,7 @@ public class SubscriptionReminderScheduler {
             return;
         }
 
-        Subscription firstSubscription = unsentSubscriptions.get(0);
+        Subscription firstSubscription = unsentSubscriptions.getFirst();
 
         try {
             List<RenewalReminderEmailItem> renewals = unsentSubscriptions.stream()

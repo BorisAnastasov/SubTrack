@@ -3,21 +3,11 @@ package com.subtrack.constant;
 import lombok.Getter;
 
 @Getter
-public enum RoleConstants {
-    ROLE_USER("ROLE_USER"),
-    ROLE_ADMIN("ROLE_ADMIN"),
-    ROLE_PREMIUM("ROLE_PREMIUM");
+public class RoleConstants {
 
-    private final String roleName;
+    private RoleConstants() { }
 
-    RoleConstants(String roleName) {
-        this.roleName = roleName;
-    }
-
-    public static final class Strings {
-        private Strings() { }
-        public static final String ROLE_USER = "ROLE_USER";
-        public static final String ROLE_ADMIN = "ROLE_ADMIN";
-        public static final String ROLE_PREMIUM = "ROLE_PREMIUM";
-    }
+    public static final String ROLE_USER = "ROLE_USER";
+    public static final String ROLE_ADMIN = "ROLE_ADMIN";
+    public static final String ROLE_PREMIUM = "ROLE_PREMIUM";
 }

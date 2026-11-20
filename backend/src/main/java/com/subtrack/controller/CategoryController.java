@@ -1,5 +1,6 @@
 package com.subtrack.controller;
 
+import com.subtrack.constant.ApiConstants;
 import com.subtrack.dto.request.CategoryRequest;
 import com.subtrack.dto.response.CategoryOptionResponse;
 import com.subtrack.security.CustomUserDetails;
@@ -16,33 +17,31 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/categories")
 @CrossOrigin(origins = "*")
 @RequiredArgsConstructor
 public class CategoryController {
 
     private final CategoryService categoryService;
 
-    @GetMapping
+    @GetMapping(ApiConstants.CATEGORIES)
     public ResponseEntity<List<CategoryOptionResponse>> getCategories(
             @AuthenticationPrincipal CustomUserDetails user) {
         return ResponseEntity.ok(categoryService.getCategories(user.getId()));
     }
 
-    @PostMapping
+    @PostMapping(ApiConstants.CATEGORIES)
     public ResponseEntity<CategoryOptionResponse> createCategory(
             @AuthenticationPrincipal CustomUserDetails user,
             @Valid @RequestBody CategoryRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.createCategory(user.getId(), request));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping(ApiConstants.CATEGORY_BY_ID)
     public ResponseEntity<CategoryOptionResponse> updateCategory(
             @AuthenticationPrincipal CustomUserDetails user,
             @PathVariable Long id,
@@ -50,7 +49,7 @@ public class CategoryController {
         return ResponseEntity.ok(categoryService.updateCategory(user.getId(), id, request));
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping(ApiConstants.CATEGORY_BY_ID)
     public ResponseEntity<Void> deleteCategory(
             @AuthenticationPrincipal CustomUserDetails user,
             @PathVariable Long id) {

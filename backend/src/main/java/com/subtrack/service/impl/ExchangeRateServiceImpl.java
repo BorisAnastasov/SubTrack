@@ -27,9 +27,9 @@ import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
-public class FrankfurterExchangeRateService implements ExchangeRateService {
+public class ExchangeRateServiceImpl implements ExchangeRateService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(FrankfurterExchangeRateService.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(ExchangeRateServiceImpl.class);
     private static final String FRANKFURTER_URL = "https://api.frankfurter.dev/v1/latest";
     private static final String CACHE_KEY_PREFIX = "exchange-rates:";
     private static final Pattern CURRENCY_CODE = Pattern.compile("[A-Z]{3}");
