@@ -1,4 +1,4 @@
-package com.subtrack.model.enums;
+package com.subtrack.entity.enums;
 
 public enum SubscriptionStatus {
     ACTIVE,

@@ -1,4 +1,4 @@
-package com.subtrack.model;
+package com.subtrack.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

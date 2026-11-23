@@ -1,4 +1,4 @@
-package com.subtrack.model;
+package com.subtrack.entity;
 
 import com.subtrack.constant.DbConstants;
 import jakarta.persistence.*;

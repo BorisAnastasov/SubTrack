@@ -1,6 +1,6 @@
-package com.subtrack.model;
+package com.subtrack.entity;
 
-import com.subtrack.model.enums.SubscriptionStatus;
+import com.subtrack.entity.enums.SubscriptionStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

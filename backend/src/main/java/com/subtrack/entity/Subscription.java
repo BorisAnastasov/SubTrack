@@ -1,8 +1,8 @@
-package com.subtrack.model;
+package com.subtrack.entity;
 
 import com.subtrack.constant.DbConstants;
-import com.subtrack.model.enums.BillingCycle;
-import com.subtrack.model.enums.SubscriptionStatus;
+import com.subtrack.entity.enums.BillingCycle;
+import com.subtrack.entity.enums.SubscriptionStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

@@ -1,4 +1,4 @@
-package com.subtrack.model;
+package com.subtrack.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,11 +13,11 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "email_verification_tokens")
+@Table(name = "password_reset_tokens")
 @Getter
 @Setter
 @NoArgsConstructor
-public class EmailVerificationToken {
+public class PasswordResetToken {
 
     @Id
     @Column(length = 64)
