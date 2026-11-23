@@ -6,16 +6,12 @@ import com.subtrack.dto.request.LoginRequest;
 import com.subtrack.dto.request.RefreshTokenRequest;
 import com.subtrack.dto.request.RegisterRequest;
 import com.subtrack.dto.request.ResendVerificationRequest;
-import com.subtrack.dto.request.ForgotPasswordRequest;
-import com.subtrack.dto.request.ResetPasswordRequest;
 import com.subtrack.dto.response.AuthResponse;
-import com.subtrack.model.EmailVerificationToken;
-import com.subtrack.model.PasswordResetToken;
-import com.subtrack.model.RefreshToken;
-import com.subtrack.model.Role;
-import com.subtrack.model.User;
+import com.subtrack.entity.EmailVerificationToken;
+import com.subtrack.entity.RefreshToken;
+import com.subtrack.entity.Role;
+import com.subtrack.entity.User;
 import com.subtrack.repository.EmailVerificationTokenRepository;
-import com.subtrack.repository.PasswordResetTokenRepository;
 import com.subtrack.repository.RoleRepository;
 import com.subtrack.repository.UserRepository;
 import com.subtrack.security.CustomUserDetails;
@@ -48,7 +44,6 @@ public class AuthServiceImpl implements AuthService {
 
     private final UserRepository userRepository;
     private final EmailVerificationTokenRepository verificationTokenRepository;
-    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final RoleRepository roleRepository;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
@@ -63,7 +58,7 @@ public class AuthServiceImpl implements AuthService {
             throw new IllegalArgumentException(MessageConstants.ERROR_EMAIL_ALREADY_TAKEN);
         }
 
-        Role userRole = roleRepository.findByName(RoleConstants.ROLE_USER.getRoleName())
+        Role userRole = roleRepository.findByName(RoleConstants.ROLE_USER)
                 .orElseThrow(() -> new IllegalStateException(MessageConstants.ERROR_ROLE_NOT_FOUND));
 
         User user = new User();
@@ -112,45 +107,6 @@ public class AuthServiceImpl implements AuthService {
         sendVerificationEmail(user);
     }
 
-    @Override
-    @Transactional
-    public void forgotPassword(ForgotPasswordRequest request) {
-        userRepository.findByEmail(request.email()).ifPresent(user -> {
-            passwordResetTokenRepository.findByUserId(user.getId())
-                    .ifPresent(existingToken -> {
-                        passwordResetTokenRepository.delete(existingToken);
-                        passwordResetTokenRepository.flush();
-                    });
-
-            byte[] randomToken = new byte[32];
-            new SecureRandom().nextBytes(randomToken);
-            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(randomToken);
-
-            PasswordResetToken resetToken = new PasswordResetToken();
-            resetToken.setTokenHash(hashToken(token));
-            resetToken.setUser(user);
-            resetToken.setExpiresAt(LocalDateTime.now().plusHours(1));
-            passwordResetTokenRepository.save(resetToken);
-
-            emailService.sendPasswordResetEmail(user.getEmail(), token);
-        });
-    }
-
-    @Override
-    @Transactional
-    public void resetPassword(ResetPasswordRequest request) {
-        PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(hashToken(request.token()))
-                .orElseThrow(() -> new IllegalArgumentException("Password reset link is invalid or already used"));
-        if (resetToken.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new IllegalArgumentException("Password reset link has expired");
-        }
-
-        User user = resetToken.getUser();
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
-        userRepository.save(user);
-        passwordResetTokenRepository.delete(resetToken);
-        refreshTokenService.deleteByUserId(user.getId());
-    }
 
     private void sendVerificationEmail(User user) {
         byte[] randomToken = new byte[32];
@@ -170,9 +126,13 @@ public class AuthServiceImpl implements AuthService {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(token.getBytes(StandardCharsets.UTF_8));
+
             return HexFormat.of().formatHex(digest);
+
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 is not available", exception);
+        } catch (NullPointerException exception) {
+            throw new IllegalStateException("Algorithm is null.", exception);
         }
     }
 
@@ -180,10 +140,10 @@ public class AuthServiceImpl implements AuthService {
     private AuthResponse getAuthResponse(User savedUser) {
         CustomUserDetails userDetails = new CustomUserDetails(savedUser);
         String accessToken = jwtService.generateAccessToken(userDetails);
-        RefreshToken refreshToken = refreshTokenService.createRefreshToken(savedUser);
-
+        String token = refreshTokenService.createRefreshToken(savedUser);
         List<String> roles = savedUser.getRoles().stream().map(Role::getName).toList();
-        return new AuthResponse(accessToken, refreshToken.getToken(), savedUser.getId(),
+
+        return new AuthResponse(accessToken, token, savedUser.getId(),
                 savedUser.getEmail(), savedUser.isPremium(), roles);
     }
 
