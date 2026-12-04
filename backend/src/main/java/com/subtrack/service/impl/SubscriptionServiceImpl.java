@@ -1,20 +1,26 @@
 package com.subtrack.service.impl;
 
+import com.subtrack.constant.DbConstants;
 import com.subtrack.constant.MessageConstants;
+import com.subtrack.dto.enums.SortBy;
+import com.subtrack.dto.enums.SortDirection;
 import com.subtrack.dto.request.CreateSubscriptionRequest;
+import com.subtrack.dto.request.SubscriptionFilterRequest;
 import com.subtrack.dto.request.UpdateSubscriptionRequest;
 import com.subtrack.dto.response.CategorySpendingResponse;
 import com.subtrack.dto.response.CurrencyTotalResponse;
-import com.subtrack.dto.response.SubscriptionResponse;
+import com.subtrack.dto.response.SubscriptionFilterResponse;
 import com.subtrack.dto.response.SubscriptionSummaryResponse;
 import com.subtrack.dto.response.SubscriptionStatusChangeResponse;
+import com.subtrack.exception.SubscriptionNotFoundException;
+import com.subtrack.exception.UserNotFoundException;
 import com.subtrack.service.ExchangeRateService;
-import com.subtrack.model.Category;
-import com.subtrack.model.Subscription;
-import com.subtrack.model.SubscriptionStatusChange;
-import com.subtrack.model.User;
-import com.subtrack.model.enums.BillingCycle;
-import com.subtrack.model.enums.SubscriptionStatus;
+import com.subtrack.entity.Category;
+import com.subtrack.entity.Subscription;
+import com.subtrack.entity.SubscriptionStatusChange;
+import com.subtrack.entity.User;
+import com.subtrack.entity.enums.BillingCycle;
+import com.subtrack.entity.enums.SubscriptionStatus;
 import com.subtrack.repository.CategoryRepository;
 import com.subtrack.repository.SubscriptionRepository;
 import com.subtrack.repository.SubscriptionStatusChangeRepository;
@@ -48,36 +54,22 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<SubscriptionResponse> getSubscriptions(Long userId) {
-        return searchSubscriptions(userId, null, null, null, null, null, null, "nextBillingDate", "asc");
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<SubscriptionResponse> searchSubscriptions(
-            Long userId,
-            String query,
-            SubscriptionStatus status,
-            Long categoryId,
-            BillingCycle billingCycle,
-            LocalDate fromDate,
-            LocalDate toDate,
-            String sortBy,
-            String sortDirection) {
-        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+    public List<SubscriptionFilterResponse> searchSubscriptions(SubscriptionFilterRequest request) {
+        if (request.fromDate() != null && request.toDate() != null && request.fromDate().isAfter(request.toDate())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fromDate must not be after toDate");
         }
-        Comparator<Subscription> comparator = subscriptionComparator(sortBy, sortDirection);
-        String normalizedQuery = query == null ? null : query.trim().toLowerCase(Locale.ROOT);
 
-        return subscriptionRepository.findByUserId(userId).stream()
-                .filter(item -> status == null || item.getStatus() == status)
-                .filter(item -> categoryId == null
-                        || (item.getCategory() != null && item.getCategory().getId().equals(categoryId)))
-                .filter(item -> billingCycle == null || item.getBillingCycle() == billingCycle)
-                .filter(item -> fromDate == null || !item.getNextBillingDate().isBefore(fromDate))
-                .filter(item -> toDate == null || !item.getNextBillingDate().isAfter(toDate))
-                .filter(item -> matchesQuery(item, normalizedQuery))
+        Comparator<Subscription> comparator = subscriptionComparator(request.sortBy(), request.sortDirection());
+        String normalizedSearchTerm = request.searchTerm() == null ? null : request.searchTerm().trim().toLowerCase(Locale.ROOT);
+
+        return subscriptionRepository.findByUserId(request.userId()).stream()
+                .filter(item -> request.status() == null || item.getStatus() == request.status())
+                .filter(item -> request.categoryId() == null
+                        || (item.getCategory() != null && item.getCategory().getId().equals(request.categoryId())))
+                .filter(item -> request.billingCycle() == null || item.getBillingCycle() == request.billingCycle())
+                .filter(item -> request.fromDate() == null || !item.getNextBillingDate().isBefore(request.fromDate()))
+                .filter(item -> request.toDate() == null || !item.getNextBillingDate().isAfter(request.toDate()))
+                .filter(item -> matchesQuery(item, normalizedSearchTerm))
                 .sorted(comparator)
                 .map(this::toResponse)
                 .toList();
@@ -85,14 +77,13 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<SubscriptionResponse> getUpcomingSubscriptions(Long userId, int days) {
+    public List<SubscriptionFilterResponse> getUpcomingSubscriptions(Long userId, int days) {
         if (days != 7 && days != 30 && days != 90) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "days must be 7, 30, or 90");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Days must be 7, 30, or 90.");
         }
-        LocalDate today = LocalDate.now();
-        return searchSubscriptions(
-                userId, null, SubscriptionStatus.ACTIVE, null, null, today, today.plusDays(days),
-                "nextBillingDate", "asc");
+        SubscriptionFilterRequest request = new SubscriptionFilterRequest(userId, days);
+
+        return searchSubscriptions(request);
     }
 
     @Override
@@ -157,39 +148,41 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     @Transactional(readOnly = true)
     public String exportSubscriptions(Long userId) {
         StringBuilder csv = new StringBuilder(
-                "name,price,currency,billingCycle,nextBillingDate,paymentMethod,category,status,notes\n");
-        for (SubscriptionResponse item : getSubscriptions(userId)) {
-            csv.append(csvValue(item.name())).append(',')
-                    .append(csvValue(item.price().toPlainString())).append(',')
-                    .append(csvValue(item.currency())).append(',')
-                    .append(csvValue(item.billingCycle().name())).append(',')
-                    .append(csvValue(item.nextBillingDate().toString())).append(',')
-                    .append(csvValue(item.paymentMethod())).append(',')
-                    .append(csvValue(item.categoryName())).append(',')
-                    .append(csvValue(item.status().name())).append(',')
-                    .append(csvValue(item.notes())).append('\n');
+                "name,price,currency,billingCycle,startDate,nextBillingDate,paymentMethod,category,status,notes\n");
+        for (Subscription item : subscriptionRepository.findByUserId(userId)) {
+            csv.append(csvValue(item.getName())).append(',')
+                    .append(csvValue(item.getPrice().toPlainString())).append(',')
+                    .append(csvValue(item.getCurrency())).append(',')
+                    .append(csvValue(item.getBillingCycle().name())).append(',')
+                    .append(csvValue(item.getStartDate() == null ? null : item.getStartDate().toString())).append(',')
+                    .append(csvValue(item.getNextBillingDate().toString())).append(',')
+                    .append(csvValue(item.getPaymentMethod())).append(',')
+                    .append(csvValue(item.getCategory().getName())).append(',')
+                    .append(csvValue(item.getStatus().name())).append(',')
+                    .append(csvValue(item.getNotes())).append('\n');
         }
         return csv.toString();
     }
 
     @Override
-    public SubscriptionResponse createSubscription(Long userId, CreateSubscriptionRequest request) {
+    public SubscriptionFilterResponse createSubscription(Long userId, CreateSubscriptionRequest request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                .orElseThrow(() -> new UserNotFoundException(
                         MessageConstants.ERROR_USER_NOT_FOUND + userId));
 
         Subscription subscription = new Subscription();
         subscription.setUser(user);
         subscription.setStatus(SubscriptionStatus.ACTIVE);
         apply(subscription, request.categoryId(), request.name(), request.price(), request.currency(),
-                request.billingCycle(), request.nextBillingDate(), request.paymentMethod(), request.notes());
+                request.billingCycle(), request.startDate(), request.nextBillingDate(),
+                request.paymentMethod(), request.notes());
         subscription = subscriptionRepository.save(subscription);
         recordStatusChange(subscription, null, SubscriptionStatus.ACTIVE);
         return toResponse(subscription);
     }
 
     @Override
-    public SubscriptionResponse editSubscription(
+    public SubscriptionFilterResponse editSubscription(
             Long userId, Long subscriptionId, UpdateSubscriptionRequest request) {
         Subscription subscription = getOwnedSubscription(userId, subscriptionId);
         subscription.setCategory(
@@ -205,6 +198,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         }
         if (request.billingCycle() != null) {
             subscription.setBillingCycle(request.billingCycle());
+        }
+        if (request.startDate() != null) {
+            subscription.setStartDate(request.startDate());
         }
         if (request.nextBillingDate() != null) {
             subscription.setNextBillingDate(request.nextBillingDate());
@@ -224,7 +220,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     @Override
-    public SubscriptionResponse updateStatus(Long userId, Long subscriptionId, SubscriptionStatus status) {
+    public SubscriptionFilterResponse updateStatus(Long userId, Long subscriptionId, SubscriptionStatus status) {
         Subscription subscription = getOwnedSubscription(userId, subscriptionId);
         if (subscription.getStatus() != status) {
             SubscriptionStatus previousStatus = subscription.getStatus();
@@ -242,6 +238,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             BigDecimal price,
             String currency,
             BillingCycle billingCycle,
+            LocalDate startDate,
             LocalDate nextBillingDate,
             String paymentMethod,
             String notes) {
@@ -250,6 +247,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         subscription.setPrice(price);
         subscription.setCurrency(currency);
         subscription.setBillingCycle(billingCycle);
+        subscription.setStartDate(startDate);
         subscription.setNextBillingDate(nextBillingDate);
         subscription.setPaymentMethod(paymentMethod);
         subscription.setNotes(notes);
@@ -268,7 +266,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     private Subscription getOwnedSubscription(Long userId, Long subscriptionId) {
         return subscriptionRepository.findByIdAndUserId(subscriptionId, userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                .orElseThrow(() -> new SubscriptionNotFoundException(
                         MessageConstants.ERROR_SUBSCRIPTION_NOT_FOUND + subscriptionId));
     }
 
@@ -278,17 +276,23 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         change.setSubscription(subscription);
         change.setFromStatus(previousStatus);
         change.setToStatus(nextStatus);
+        List<SubscriptionStatusChange> changes =
+                statusChangeRepository.findBySubscriptionIdOrderByChangedAtDesc(subscription.getId());
+        while (changes.size() >= DbConstants.STATUS_CHANGES_MAX_COUNT) {
+            statusChangeRepository.delete(changes.removeLast());
+        }
         statusChangeRepository.save(change);
     }
 
-    private SubscriptionResponse toResponse(Subscription subscription) {
+    private SubscriptionFilterResponse toResponse(Subscription subscription) {
         Category category = subscription.getCategory();
         List<SubscriptionStatusChangeResponse> history =
                 statusChangeRepository.findBySubscriptionIdOrderByChangedAtDesc(subscription.getId()).stream()
                         .map(change -> new SubscriptionStatusChangeResponse(
                                 change.getFromStatus(), change.getToStatus(), change.getChangedAt()))
                         .toList();
-        return new SubscriptionResponse(
+
+        return new SubscriptionFilterResponse(
                 subscription.getId(),
                 category == null ? null : category.getId(),
                 category == null ? null : category.getName(),
@@ -297,6 +301,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 subscription.getPrice(),
                 subscription.getCurrency(),
                 subscription.getBillingCycle(),
+                subscription.getStartDate(),
                 subscription.getNextBillingDate(),
                 subscription.getPaymentMethod(),
                 subscription.getStatus(),
@@ -305,38 +310,34 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         );
     }
 
-    private Comparator<Subscription> subscriptionComparator(String sortBy, String sortDirection) {
-        String field = sortBy == null ? "nextBillingDate" : sortBy;
-        Comparator<Subscription> comparator = switch (field) {
-            case "name" -> Comparator.comparing(Subscription::getName, String.CASE_INSENSITIVE_ORDER);
-            case "price" -> Comparator.comparing(Subscription::getPrice);
-            case "status" -> Comparator.comparing(Subscription::getStatus);
-            case "category" -> Comparator.comparing(
+    private Comparator<Subscription> subscriptionComparator(SortBy sortBy, SortDirection sortDirection) {
+        sortBy = (sortBy == null) ? SortBy.NEXT_DATE : sortBy;
+        Comparator<Subscription> comparator = switch (sortBy) {
+            case NAME -> Comparator.comparing(Subscription::getName, String.CASE_INSENSITIVE_ORDER);
+            case PRICE -> Comparator.comparing(Subscription::getPrice);
+            case STATUS -> Comparator.comparing(Subscription::getStatus);
+            case CATEGORY -> Comparator.comparing(
                     item -> item.getCategory() == null ? null : item.getCategory().getName(),
                     Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
-            case "billingCycle" -> Comparator.comparing(Subscription::getBillingCycle);
-            case "nextBillingDate" -> Comparator.comparing(Subscription::getNextBillingDate);
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported sortBy value");
+            case BILLING_CYCLE -> Comparator.comparing(Subscription::getBillingCycle);
+            case NEXT_DATE -> Comparator.comparing(Subscription::getNextBillingDate);
         };
-        String direction = sortDirection == null ? "asc" : sortDirection;
-        if ("desc".equalsIgnoreCase(direction)) {
+        sortDirection = (sortDirection == null) ? SortDirection.ASCENDING : sortDirection;
+        if (sortDirection == SortDirection.DESCENDING) {
             return comparator.reversed();
-        }
-        if (!"asc".equalsIgnoreCase(direction)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "sortDirection must be asc or desc");
         }
         return comparator;
     }
 
-    private boolean matchesQuery(Subscription subscription, String query) {
-        if (query == null || query.isBlank()) {
+    private boolean matchesQuery(Subscription subscription, String searchWord) {
+        if (searchWord == null || searchWord.isBlank()) {
             return true;
         }
         Category category = subscription.getCategory();
-        return contains(subscription.getName(), query)
-                || contains(subscription.getPaymentMethod(), query)
-                || contains(subscription.getNotes(), query)
-                || (category != null && contains(category.getName(), query));
+        return contains(subscription.getName(), searchWord)
+                || contains(subscription.getPaymentMethod(), searchWord)
+                || contains(subscription.getNotes(), searchWord)
+                || (category != null && contains(category.getName(), searchWord));
     }
 
     private boolean contains(String value, String query) {

@@ -2,7 +2,7 @@ package com.subtrack.constant;
 
 public final class DbConstants {
 
-    private DbConstants() {}
+    private DbConstants() { }
 
     // Role
     public static final int ROLE_NAME_MAX_LENGTH = 50;
@@ -24,6 +24,9 @@ public final class DbConstants {
     public static final int PAYMENT_METHOD_MAX_LENGTH = 50;
     public static final int DECIMAL_PRECISION = 10;
     public static final int DECIMAL_SCALE = 2;
+
+    //SubscriptionStatusChange
+    public static final int STATUS_CHANGES_MAX_COUNT = 5;
 
     // Tax Obligation
     public static final int TAX_TITLE_MAX_LENGTH = 150;
