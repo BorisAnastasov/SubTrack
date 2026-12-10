@@ -1,13 +1,93 @@
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { AUTH_STORAGE_KEY, postAuth, readStoredAuth } from "./api.js";
-import { AuthForm, ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./auth/AuthPages.jsx";
-import { AccountPage } from "./dashboard/AccountPage.jsx";
+import { AUTH_STORAGE_KEY, authRequest, postAuth, readStoredAuth, restoreAuth } from "./api.js";
+import { AuthForm } from "./auth/AuthForm.jsx";
+import { ForgotPasswordPage } from "./auth/ForgotPasswordPage.jsx";
+import { ResetPasswordPage } from "./auth/ResetPasswordPage.jsx";
+import { VerifyEmailPage } from "./auth/VerifyEmailPage.jsx";
+import { AccountLayout } from "./account/AccountLayout.jsx";
+import { OverviewPage } from "./account/OverviewPage.jsx";
+import { SubscriptionsPage } from "./account/SubscriptionsPage.jsx";
+import { TaxObligationsPage } from "./account/TaxObligationsPage.jsx";
 
 export default function App() {
   const [auth, setAuth] = useState(readStoredAuth);
+  const [isRestoringSession, setIsRestoringSession] = useState(() => !readStoredAuth());
+  const [theme, setTheme] = useState(() => {
+    const storedAuth = readStoredAuth();
+    return typeof storedAuth?.nightThemeEnabled === "boolean"
+      ? storedAuth.nightThemeEnabled ? "dark" : "light"
+      : localStorage.getItem("subtrack-theme") === "dark" ? "dark" : "light";
+  });
+  const [themeError, setThemeError] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!isRestoringSession) {
+      return undefined;
+    }
+
+    let active = true;
+    restoreAuth()
+      .then((restoredAuth) => {
+        if (active && restoredAuth) {
+          setAuth(restoredAuth);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setThemeError(error.message || "Could not restore your session.");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsRestoringSession(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isRestoringSession]);
+
+  useEffect(() => {
+    if (typeof auth?.nightThemeEnabled === "boolean") {
+      setTheme(auth.nightThemeEnabled ? "dark" : "light");
+    }
+  }, [auth?.id, auth?.nightThemeEnabled]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#111827" : "#F8FAFC");
+    localStorage.setItem("subtrack-theme", theme);
+  }, [theme]);
+
+  async function toggleTheme() {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    setThemeError("");
+
+    if (auth?.accessToken) {
+      try {
+        await authRequest("/api/account/preferred-theme", auth.accessToken, {
+          method: "PUT",
+          body: JSON.stringify({ nightThemeEnabled: nextTheme === "dark" }),
+        });
+      } catch (requestError) {
+        setThemeError(requestError.message || "Could not save your preferred theme.");
+        return;
+      }
+
+      const storedAuth = readStoredAuth() || auth;
+      const nextAuth = { ...storedAuth, nightThemeEnabled: nextTheme === "dark" };
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextAuth));
+      window.dispatchEvent(new CustomEvent("subtrack-auth-refreshed", { detail: nextAuth }));
+    }
+
+    document.documentElement.dataset.theme = nextTheme;
+    localStorage.setItem("subtrack-theme", nextTheme);
+    setTheme(nextTheme);
+  }
 
   useEffect(() => {
     function handleAuthRefreshed(event) {
@@ -50,18 +130,25 @@ export default function App() {
   }
 
   return (
-    <Routes>
-      <Route path="/" element={<Navigate to={auth ? "/account" : "/login"} replace />} />
-      <Route path="/login" element={auth ? <Navigate to="/account" replace /> : <AuthForm mode="login" onAuthenticated={handleAuthenticated} notice={location.state?.notice} />} />
-      <Route path="/register" element={auth ? <Navigate to="/account" replace /> : <AuthForm mode="register" onAuthenticated={handleAuthenticated} />} />
-      <Route path="/forgot-password" element={auth ? <Navigate to="/account" replace /> : <ForgotPasswordPage />} />
-      <Route path="/reset-password" element={auth ? <Navigate to="/account" replace /> : <ResetPasswordPage />} />
-      <Route path="/verify-email" element={<VerifyEmailPage />} />
-      <Route
-        path="/account"
-        element={auth ? <AccountPage auth={auth} onLogout={handleLogout} /> : <Navigate to="/login" replace />}
-      />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      {themeError && <div className="fixed top-4 left-1/2 z-[100] w-[min(90vw,450px)] -translate-x-1/2 rounded-md border border-danger/25 bg-white px-4 py-3 text-[12px] text-danger shadow-lg" role="alert">{themeError}</div>}
+      {isRestoringSession ? null : <Routes>
+        <Route path="/" element={<Navigate to={auth ? "/account" : "/login"} replace />} />
+        <Route path="/login" element={auth ? <Navigate to="/account" replace /> : <AuthForm mode="login" onAuthenticated={handleAuthenticated} notice={location.state?.notice} theme={theme} onToggleTheme={toggleTheme} />} />
+        <Route path="/register" element={auth ? <Navigate to="/account" replace /> : <AuthForm mode="register" onAuthenticated={handleAuthenticated} theme={theme} onToggleTheme={toggleTheme} />} />
+        <Route path="/forgot-password" element={auth ? <Navigate to="/account" replace /> : <ForgotPasswordPage theme={theme} onToggleTheme={toggleTheme} />} />
+        <Route path="/reset-password" element={auth ? <Navigate to="/account" replace /> : <ResetPasswordPage theme={theme} onToggleTheme={toggleTheme} />} />
+        <Route path="/verify-email" element={<VerifyEmailPage theme={theme} onToggleTheme={toggleTheme} />} />
+        <Route
+          path="/account"
+          element={auth ? <AccountLayout auth={auth} onLogout={handleLogout} theme={theme} onToggleTheme={toggleTheme} /> : <Navigate to="/login" replace />}
+        >
+          <Route index element={<OverviewPage auth={auth} />} />
+          <Route path="subscriptions" element={<SubscriptionsPage auth={auth} />} />
+          <Route path="taxes" element={<TaxObligationsPage auth={auth} />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>}
+    </>
   );
 }

@@ -5,7 +5,10 @@ let refreshPromise;
 
 export async function fetchApi(path, options) {
   try {
-    return await fetch(`${API_BASE_URL}${path}`, options);
+    return await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      credentials: options?.credentials ?? "include",
+    });
   } catch (error) {
     if (error instanceof TypeError) {
       throw new Error("Unable to reach the API. Check that the backend is running and that VITE_API_BASE_URL is configured correctly.");
@@ -24,24 +27,21 @@ function withAccessToken(options, accessToken) {
   };
 }
 
-async function refreshAuth() {
+async function refreshAuth(notifyOnFailure = true) {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       const currentAuth = readStoredAuth();
-      if (!currentAuth?.refreshToken) {
-        return null;
-      }
-
       const response = await fetchApi("/api/auth/refresh", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refreshToken: currentAuth.refreshToken }),
       });
 
       if (!response.ok) {
         sessionStorage.removeItem(AUTH_STORAGE_KEY);
-        window.dispatchEvent(new Event("subtrack-session-expired"));
-        throw new Error("Your session expired. Please sign in again.");
+        if (notifyOnFailure) {
+          window.dispatchEvent(new Event("subtrack-session-expired"));
+          throw new Error("Your session expired. Please sign in again.");
+        }
+        return null;
       }
 
       const nextAuth = { ...currentAuth, ...(await response.json()) };
@@ -54,6 +54,10 @@ async function refreshAuth() {
   }
 
   return refreshPromise;
+}
+
+export async function restoreAuth() {
+  return refreshAuth(false);
 }
 
 async function fetchAuthenticated(path, accessToken, options) {
@@ -96,7 +100,14 @@ function throwResponseError(response, responseBody) {
 export function readStoredAuth() {
   try {
     const auth = JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY));
-    return auth?.accessToken && auth?.refreshToken ? auth : null;
+    if (!auth?.accessToken) {
+      return null;
+    }
+    if (Object.hasOwn(auth, "refreshToken")) {
+      delete auth.refreshToken;
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
+    }
+    return auth;
   } catch {
     return null;
   }
@@ -112,6 +123,21 @@ export async function postAuth(path, payload, accessToken) {
     ? await fetchAuthenticated(`/api/auth/${path}`, accessToken, options)
     : await fetchApi(`/api/auth/${path}`, options);
 
+  const responseBody = await readResponse(response);
+  if (!response.ok) {
+    throwResponseError(response, responseBody);
+  }
+  return responseBody;
+}
+
+export async function authRequest(path, accessToken, options = {}) {
+  const response = await fetchAuthenticated(path, accessToken, {
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...options.headers,
+    },
+  });
   const responseBody = await readResponse(response);
   if (!response.ok) {
     throwResponseError(response, responseBody);
