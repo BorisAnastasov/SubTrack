@@ -1,6 +1,6 @@
 package com.subtrack.security;
 
-import com.subtrack.model.User;
+import com.subtrack.entity.User;
 import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;

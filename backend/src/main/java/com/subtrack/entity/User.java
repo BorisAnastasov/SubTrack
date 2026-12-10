@@ -37,6 +37,15 @@ public class User {
     @Column(name = "is_verified", nullable = false, columnDefinition = "boolean default true")
     private boolean isVerified = true;
 
+    @Column(name = "preferred_currency", nullable = false, length = 3, columnDefinition = "varchar(3) default 'EUR'")
+    private String preferredCurrency = "EUR";
+
+    @Column(name = "night_theme_enabled", nullable = false, columnDefinition = "boolean default false")
+    private boolean nightThemeEnabled = false;
+
+    @Column(name = "email_reminder_enabled", nullable = false, columnDefinition = "boolean default false")
+    private boolean emailReminderEnabled  = false;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "user_roles",

@@ -1,13 +1,13 @@
 package com.subtrack.dto.response;
 
-import com.subtrack.model.enums.BillingCycle;
-import com.subtrack.model.enums.SubscriptionStatus;
+import com.subtrack.entity.enums.BillingCycle;
+import com.subtrack.entity.enums.SubscriptionStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-public record SubscriptionResponse(
+public record SubscriptionFilterResponse(
         Long id,
         Long categoryId,
         String categoryName,
@@ -16,6 +16,7 @@ public record SubscriptionResponse(
         BigDecimal price,
         String currency,
         BillingCycle billingCycle,
+        LocalDate startDate,
         LocalDate nextBillingDate,
         String paymentMethod,
         SubscriptionStatus status,

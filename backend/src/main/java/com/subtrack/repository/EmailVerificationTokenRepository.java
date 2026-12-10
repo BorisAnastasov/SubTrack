@@ -1,6 +1,6 @@
 package com.subtrack.repository;
 
-import com.subtrack.model.EmailVerificationToken;
+import com.subtrack.entity.EmailVerificationToken;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

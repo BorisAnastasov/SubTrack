@@ -16,6 +16,7 @@ import com.subtrack.repository.RoleRepository;
 import com.subtrack.repository.UserRepository;
 import com.subtrack.security.CustomUserDetails;
 import com.subtrack.security.JwtService;
+import com.subtrack.security.TokenGenerator;
 import com.subtrack.service.AuthService;
 import com.subtrack.service.EmailService;
 import com.subtrack.service.RefreshTokenService;
@@ -50,6 +51,7 @@ public class AuthServiceImpl implements AuthService {
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
     private final RefreshTokenService refreshTokenService;
+    private final TokenGenerator tokenGenerator;
 
     @Override
     @Transactional
@@ -67,6 +69,7 @@ public class AuthServiceImpl implements AuthService {
         user.setRoles(new HashSet<>(Set.of(userRole)));
         user.setPremium(false);
         user.setVerified(false);
+        user.setPreferredCurrency("EUR");
 
         User savedUser = userRepository.save(user);
 
@@ -76,7 +79,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void verifyEmail(String token) {
-        EmailVerificationToken verificationToken = verificationTokenRepository.findByTokenHash(hashToken(token))
+        EmailVerificationToken verificationToken = verificationTokenRepository.findByTokenHash(tokenGenerator.hashToken(token))
                 .orElseThrow(() -> new IllegalArgumentException(MessageConstants.ERROR_VERIFICATION_TOKEN_INVALID));
         if (verificationToken.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException(MessageConstants.ERROR_VERIFICATION_TOKEN_EXPIRED);
@@ -107,33 +110,16 @@ public class AuthServiceImpl implements AuthService {
         sendVerificationEmail(user);
     }
 
-
     private void sendVerificationEmail(User user) {
-        byte[] randomToken = new byte[32];
-        new SecureRandom().nextBytes(randomToken);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(randomToken);
+        String token = tokenGenerator.generateSafeToken();
 
         EmailVerificationToken verificationToken = new EmailVerificationToken();
-        verificationToken.setTokenHash(hashToken(token));
+        verificationToken.setTokenHash(tokenGenerator.hashToken(token));
         verificationToken.setUser(user);
         verificationToken.setExpiresAt(LocalDateTime.now().plusHours(24));
         verificationTokenRepository.save(verificationToken);
 
         emailService.sendVerificationEmail(user.getEmail(), token);
-    }
-
-    private String hashToken(String token) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(token.getBytes(StandardCharsets.UTF_8));
-
-            return HexFormat.of().formatHex(digest);
-
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is not available", exception);
-        } catch (NullPointerException exception) {
-            throw new IllegalStateException("Algorithm is null.", exception);
-        }
     }
 
     @NonNull
@@ -144,7 +130,8 @@ public class AuthServiceImpl implements AuthService {
         List<String> roles = savedUser.getRoles().stream().map(Role::getName).toList();
 
         return new AuthResponse(accessToken, token, savedUser.getId(),
-                savedUser.getEmail(), savedUser.isPremium(), roles);
+                savedUser.getEmail(), savedUser.isPremium(), savedUser.getPreferredCurrency(),
+                savedUser.isNightThemeEnabled(), roles);
     }
 
     @Override
@@ -178,10 +165,13 @@ public class AuthServiceImpl implements AuthService {
                     String accessToken = jwtService.generateAccessToken(userDetails);
                     List<String> roles = user.getRoles().stream().map(Role::getName).toList();
                     return new AuthResponse(accessToken, request.refreshToken(), user.getId(),
-                            user.getEmail(), user.isPremium(), roles);
+                            user.getEmail(), user.isPremium(), user.getPreferredCurrency(),
+                            user.isNightThemeEnabled(), roles);
                 })
                 .orElseThrow(() -> new IllegalArgumentException(MessageConstants.ERROR_REFRESH_TOKEN_NOT_FOUND));
     }
+
+
 
     @Override
     @Transactional

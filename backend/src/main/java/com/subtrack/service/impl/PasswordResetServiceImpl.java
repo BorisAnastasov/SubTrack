@@ -4,8 +4,10 @@ import com.subtrack.dto.request.ForgotPasswordRequest;
 import com.subtrack.dto.request.ResetPasswordRequest;
 import com.subtrack.entity.PasswordResetToken;
 import com.subtrack.entity.User;
+import com.subtrack.exception.UserNotFoundException;
 import com.subtrack.repository.PasswordResetTokenRepository;
 import com.subtrack.repository.UserRepository;
+import com.subtrack.security.TokenGenerator;
 import com.subtrack.service.EmailService;
 import com.subtrack.service.PasswordResetService;
 import com.subtrack.service.RefreshTokenService;
@@ -22,6 +24,8 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
 
+import static com.subtrack.constant.MessageConstants.ERROR_USER_EMAIL_NOT_FOUND;
+
 @Service
 @RequiredArgsConstructor
 public class PasswordResetServiceImpl implements PasswordResetService {
@@ -31,35 +35,35 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
+    private final TokenGenerator tokenGenerator;
 
     @Override
     @Transactional
     public void forgotPassword(ForgotPasswordRequest request) {
-        userRepository.findByEmail(request.email()).ifPresent(user -> {
-            passwordResetTokenRepository.findByUserId(user.getId())
-                    .ifPresent(existingToken -> {
-                        passwordResetTokenRepository.delete(existingToken);
-                        passwordResetTokenRepository.flush();
-                    });
+        User user = userRepository.findByEmail(request.email())
+                .orElseThrow(()-> new UserNotFoundException(ERROR_USER_EMAIL_NOT_FOUND + request.email()));
 
-            byte[] randomToken = new byte[32];
-            new SecureRandom().nextBytes(randomToken);
-            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(randomToken);
+        passwordResetTokenRepository.findByUserId(user.getId())
+                .ifPresent(existingToken -> {
+                    passwordResetTokenRepository.delete(existingToken);
+                    passwordResetTokenRepository.flush();
+                });
 
-            PasswordResetToken resetToken = new PasswordResetToken();
-            resetToken.setTokenHash(hashToken(token));
-            resetToken.setUser(user);
-            resetToken.setExpiresAt(LocalDateTime.now().plusHours(1));
-            passwordResetTokenRepository.save(resetToken);
+        String token = tokenGenerator.generateSafeToken();
 
-            emailService.sendPasswordResetEmail(user.getEmail(), token);
-        });
+        PasswordResetToken resetToken = new PasswordResetToken();
+        resetToken.setTokenHash(tokenGenerator.hashToken(token));
+        resetToken.setUser(user);
+        resetToken.setExpiresAt(LocalDateTime.now().plusHours(1));
+        passwordResetTokenRepository.save(resetToken);
+
+        emailService.sendPasswordResetEmail(user.getEmail(), token);
     }
 
     @Override
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
-        PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(hashToken(request.token()))
+        PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(tokenGenerator.hashToken(request.token()))
                 .orElseThrow(() -> new IllegalArgumentException("Password reset link is invalid or already used"));
         if (resetToken.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("Password reset link has expired");
@@ -72,18 +76,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         refreshTokenService.deleteByUserId(user.getId());
     }
 
-    private String hashToken(String token) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(token.getBytes(StandardCharsets.UTF_8));
 
-            return HexFormat.of().formatHex(digest);
-
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is not available", exception);
-        } catch (NullPointerException exception) {
-            throw new IllegalStateException("Algorithm is null.", exception);
-        }
-    }
 
 }

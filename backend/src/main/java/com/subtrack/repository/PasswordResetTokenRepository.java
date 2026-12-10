@@ -1,6 +1,6 @@
 package com.subtrack.repository;
 
-import com.subtrack.model.PasswordResetToken;
+import com.subtrack.entity.PasswordResetToken;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

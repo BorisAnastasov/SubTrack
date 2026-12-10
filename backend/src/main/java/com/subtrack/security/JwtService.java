@@ -24,6 +24,12 @@ public class JwtService {
     @Value("${jwt.access-expiration-ms}")
     private long jwtAccessExpiration;
 
+    @Value("${jwt.refresh-expiration-ms:604800000}")
+    private long jwtRefreshExpiration;
+
+    @Value("${jwt.cookie-secure:false}")
+    private boolean jwtCookieSecure;
+
     public static final String ACCESS_COOKIE_NAME = "subtrack_access_token";
     public static final String REFRESH_COOKIE_NAME = "subtrack_refresh_token";
 
@@ -71,22 +77,12 @@ public class JwtService {
                 .getPayload();
     }
 
-    public ResponseCookie generateAccessCookie(String token) {
-        return ResponseCookie.from(ACCESS_COOKIE_NAME, token)
-                .path("/")
-                .maxAge(jwtAccessExpiration / 1000)
-                .httpOnly(true)
-                .secure(false)
-                .sameSite("Lax")
-                .build();
-    }
-
-    public ResponseCookie generateRefreshCookie(String token, long durationSeconds) {
+    public ResponseCookie generateRefreshCookie(String token) {
         return ResponseCookie.from(REFRESH_COOKIE_NAME, token)
                 .path("/api/auth")
-                .maxAge(durationSeconds)
+                .maxAge(jwtRefreshExpiration / 1000)
                 .httpOnly(true)
-                .secure(false)
+                .secure(jwtCookieSecure)
                 .sameSite("Lax")
                 .build();
     }
@@ -96,6 +92,8 @@ public class JwtService {
                 .path(path)
                 .maxAge(0)
                 .httpOnly(true)
+                .secure(jwtCookieSecure)
+                .sameSite("Lax")
                 .build();
     }
 
