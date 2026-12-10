@@ -8,6 +8,8 @@ backend/build/
 !backend/gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/
+.env
+backend/.env
 
 .kotlin/
 

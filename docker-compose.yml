@@ -4,8 +4,8 @@ services:
     container_name: subtrack-postgres
     restart: always
     environment:
-      POSTGRES_DB: subtrack_db
-      POSTGRES_USER: postgres
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "5433:5432"
