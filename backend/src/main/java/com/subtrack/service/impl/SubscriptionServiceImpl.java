@@ -2,14 +2,14 @@ package com.subtrack.service.impl;
 
 import com.subtrack.constant.DbConstants;
 import com.subtrack.constant.MessageConstants;
-import com.subtrack.dto.enums.SortBy;
+import com.subtrack.dto.enums.SubscriptionSortBy;
 import com.subtrack.dto.enums.SortDirection;
 import com.subtrack.dto.request.CreateSubscriptionRequest;
 import com.subtrack.dto.request.SubscriptionFilterRequest;
 import com.subtrack.dto.request.UpdateSubscriptionRequest;
 import com.subtrack.dto.response.CategorySpendingResponse;
 import com.subtrack.dto.response.CurrencyTotalResponse;
-import com.subtrack.dto.response.SubscriptionFilterResponse;
+import com.subtrack.dto.response.SubscriptionResponse;
 import com.subtrack.dto.response.SubscriptionSummaryResponse;
 import com.subtrack.dto.response.SubscriptionStatusChangeResponse;
 import com.subtrack.exception.SubscriptionNotFoundException;
@@ -54,12 +54,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<SubscriptionFilterResponse> searchSubscriptions(SubscriptionFilterRequest request) {
+    public List<SubscriptionResponse> searchSubscriptions(SubscriptionFilterRequest request) {
         if (request.fromDate() != null && request.toDate() != null && request.fromDate().isAfter(request.toDate())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fromDate must not be after toDate");
         }
 
-        Comparator<Subscription> comparator = subscriptionComparator(request.sortBy(), request.sortDirection());
+        Comparator<Subscription> comparator = subscriptionComparator(request.subscriptionSortBy(), request.sortDirection());
         String normalizedSearchTerm = request.searchTerm() == null ? null : request.searchTerm().trim().toLowerCase(Locale.ROOT);
 
         return subscriptionRepository.findByUserId(request.userId()).stream()
@@ -77,7 +77,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<SubscriptionFilterResponse> getUpcomingSubscriptions(Long userId, int days) {
+    public List<SubscriptionResponse> getUpcomingSubscriptions(Long userId, int days) {
         if (days != 7 && days != 30 && days != 90) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Days must be 7, 30, or 90.");
         }
@@ -165,7 +165,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     @Override
-    public SubscriptionFilterResponse createSubscription(Long userId, CreateSubscriptionRequest request) {
+    public SubscriptionResponse createSubscription(Long userId, CreateSubscriptionRequest request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(
                         MessageConstants.ERROR_USER_NOT_FOUND + userId));
@@ -182,7 +182,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     @Override
-    public SubscriptionFilterResponse editSubscription(
+    public SubscriptionResponse editSubscription(
             Long userId, Long subscriptionId, UpdateSubscriptionRequest request) {
         Subscription subscription = getOwnedSubscription(userId, subscriptionId);
         subscription.setCategory(
@@ -220,7 +220,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     @Override
-    public SubscriptionFilterResponse updateStatus(Long userId, Long subscriptionId, SubscriptionStatus status) {
+    public SubscriptionResponse updateStatus(Long userId, Long subscriptionId, SubscriptionStatus status) {
         Subscription subscription = getOwnedSubscription(userId, subscriptionId);
         if (subscription.getStatus() != status) {
             SubscriptionStatus previousStatus = subscription.getStatus();
@@ -284,7 +284,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         statusChangeRepository.save(change);
     }
 
-    private SubscriptionFilterResponse toResponse(Subscription subscription) {
+    private SubscriptionResponse toResponse(Subscription subscription) {
         Category category = subscription.getCategory();
         List<SubscriptionStatusChangeResponse> history =
                 statusChangeRepository.findBySubscriptionIdOrderByChangedAtDesc(subscription.getId()).stream()
@@ -292,7 +292,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                                 change.getFromStatus(), change.getToStatus(), change.getChangedAt()))
                         .toList();
 
-        return new SubscriptionFilterResponse(
+        return new SubscriptionResponse(
                 subscription.getId(),
                 category == null ? null : category.getId(),
                 category == null ? null : category.getName(),
@@ -310,9 +310,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         );
     }
 
-    private Comparator<Subscription> subscriptionComparator(SortBy sortBy, SortDirection sortDirection) {
-        sortBy = (sortBy == null) ? SortBy.NEXT_DATE : sortBy;
-        Comparator<Subscription> comparator = switch (sortBy) {
+    private Comparator<Subscription> subscriptionComparator(SubscriptionSortBy subscriptionSortBy, SortDirection sortDirection) {
+        subscriptionSortBy = (subscriptionSortBy == null) ? SubscriptionSortBy.NEXT_DATE : subscriptionSortBy;
+        Comparator<Subscription> comparator = switch (subscriptionSortBy) {
             case NAME -> Comparator.comparing(Subscription::getName, String.CASE_INSENSITIVE_ORDER);
             case PRICE -> Comparator.comparing(Subscription::getPrice);
             case STATUS -> Comparator.comparing(Subscription::getStatus);

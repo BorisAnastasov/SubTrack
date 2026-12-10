@@ -1,9 +1,9 @@
 package com.subtrack.service.impl;
 
-import com.subtrack.model.Subscription;
-import com.subtrack.model.SubscriptionReminder;
-import com.subtrack.model.User;
-import com.subtrack.model.enums.SubscriptionStatus;
+import com.subtrack.entity.Subscription;
+import com.subtrack.entity.SubscriptionReminder;
+import com.subtrack.entity.User;
+import com.subtrack.entity.enums.SubscriptionStatus;
 import com.subtrack.repository.SubscriptionReminderRepository;
 import com.subtrack.repository.SubscriptionRepository;
 import com.subtrack.service.EmailService;

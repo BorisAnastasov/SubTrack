@@ -1,6 +1,6 @@
 package com.subtrack.repository;
 
-import com.subtrack.model.Category;
+import com.subtrack.entity.Category;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

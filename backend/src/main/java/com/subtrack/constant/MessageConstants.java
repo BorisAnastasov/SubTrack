@@ -2,9 +2,7 @@ package com.subtrack.constant;
 
 public final class MessageConstants {
 
-
-    private MessageConstants() {
-    }
+    private MessageConstants() { }
 
     public static final String VALIDATION_EMAIL_REQUIRED = "Email is required";
     public static final String VALIDATION_EMAIL_INVALID = "Invalid email format";
@@ -24,6 +22,9 @@ public final class MessageConstants {
     public static final String VALIDATION_CURRENCY_FORMAT = "Currency must be a three-letter uppercase code";
     public static final String VALIDATION_BILLING_CYCLE_REQUIRED = "Billing cycle is required";
     public static final String VALIDATION_START_DATE_REQUIRED = "Start date is required";
+    public static final String VALIDATION_NEXT_BILLING_DATE_REQUIRED = "Next billing date is required";
+    public static final String VALIDATION_SEARCH_TERM_MAX_LENGTH
+            = "Search term must be at most " + ValidationConstants.SEARCH_TERM_MAX_LENGTH + " characters";
 
     public static final String ERROR_EMAIL_ALREADY_TAKEN = "Email is already taken!";
     public static final String ERROR_EMAIL_NOT_VERIFIED = "Verify your email before signing in";

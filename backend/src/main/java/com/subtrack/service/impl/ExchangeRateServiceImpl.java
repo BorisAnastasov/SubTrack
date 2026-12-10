@@ -6,6 +6,7 @@ import com.subtrack.service.ExchangeRateService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,14 +26,16 @@ import java.util.Map;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ExchangeRateServiceImpl implements ExchangeRateService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ExchangeRateServiceImpl.class);
     private static final String FRANKFURTER_URL = "https://api.frankfurter.dev/v1/latest";
     private static final String CACHE_KEY_PREFIX = "exchange-rates:";
     private static final Pattern CURRENCY_CODE = Pattern.compile("[A-Z]{3}");
+    private static final String LEGACY_BGN = "BGN";
+    private static final BigDecimal BGN_PER_EUR = new BigDecimal("1.95583");
 
     private final RestClient.Builder restClientBuilder;
     private final StringRedisTemplate redisTemplate;
@@ -44,6 +47,15 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
     @Override
     public ExchangeRatesResponse getRates(String baseCurrency) {
         String base = normalizeCurrency(baseCurrency);
+        if (LEGACY_BGN.equals(base)) {
+            CachedRates eurRates = getCachedRates("EUR");
+            Map<String, Double> bgnRates = new java.util.HashMap<>();
+            bgnRates.put("EUR", BigDecimal.ONE.divide(BGN_PER_EUR, 10, RoundingMode.HALF_UP).doubleValue());
+            eurRates.rates().forEach((currency, rate) ->
+                    bgnRates.put(currency, BigDecimal.valueOf(rate)
+                            .divide(BGN_PER_EUR, 10, RoundingMode.HALF_UP).doubleValue()));
+            return new ExchangeRatesResponse(base, eurRates.rateDate(), Map.copyOf(bgnRates));
+        }
         CachedRates cached = getCachedRates(base);
         return new ExchangeRatesResponse(base, cached.rateDate(), cached.rates());
     }
@@ -59,15 +71,42 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
             return new CurrencyConversionResponse(amount, from, amount, to, BigDecimal.ONE, null);
         }
 
-        CachedRates rates = getCachedRates(from);
-        Double rate = rates.rates().get(to);
-        if (rate == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "No exchange rate available from " + from + " to " + to);
+        BigDecimal exchangeRate;
+        LocalDate rateDate;
+        if (LEGACY_BGN.equals(from)) {
+            CachedRates eurRates = getCachedRates("EUR");
+            rateDate = eurRates.rateDate();
+            BigDecimal eurToTarget = "EUR".equals(to)
+                    ? BigDecimal.ONE
+                    : BigDecimal.valueOf(eurRates.rates().getOrDefault(to, 0.0));
+            if (eurToTarget.signum() == 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "No exchange rate available from " + from + " to " + to);
+            }
+            exchangeRate = eurToTarget.divide(BGN_PER_EUR, 10, RoundingMode.HALF_UP);
+        } else {
+            CachedRates rates = getCachedRates(from);
+            rateDate = rates.rateDate();
+            if (LEGACY_BGN.equals(to)) {
+                BigDecimal fromToEur = "EUR".equals(from)
+                        ? BigDecimal.ONE
+                        : BigDecimal.valueOf(rates.rates().getOrDefault("EUR", 0.0));
+                if (fromToEur.signum() == 0) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "No exchange rate available from " + from + " to " + to);
+                }
+                exchangeRate = fromToEur.multiply(BGN_PER_EUR);
+            } else {
+                Double rate = rates.rates().get(to);
+                if (rate == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "No exchange rate available from " + from + " to " + to);
+                }
+                exchangeRate = BigDecimal.valueOf(rate);
+            }
         }
-        BigDecimal exchangeRate = BigDecimal.valueOf(rate);
         BigDecimal converted = amount.multiply(exchangeRate).setScale(2, RoundingMode.HALF_UP);
-        return new CurrencyConversionResponse(amount, from, converted, to, exchangeRate, rates.rateDate());
+        return new CurrencyConversionResponse(amount, from, converted, to, exchangeRate, rateDate);
     }
 
     private CachedRates getCachedRates(String baseCurrency) {
@@ -76,7 +115,7 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
         try {
             cachedJson = redisTemplate.opsForValue().get(cacheKey);
         } catch (RedisConnectionFailureException exception) {
-            LOGGER.warn("Redis unavailable while reading exchange rates for {}", baseCurrency, exception);
+            log.warn("Redis unavailable while reading exchange rates for {}", baseCurrency, exception);
         }
         if (cachedJson != null) {
             try {
@@ -84,9 +123,9 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
                 if (cachedRates.rates() != null && cachedRates.rateDate() != null) {
                     return cachedRates;
                 }
-                LOGGER.warn("Ignoring invalid cached exchange rates for {}", baseCurrency);
+                log.warn("Ignoring invalid cached exchange rates for {}", baseCurrency);
             } catch (JsonProcessingException exception) {
-                LOGGER.warn("Ignoring malformed cached exchange rates for {}", baseCurrency, exception);
+                log.warn("Ignoring malformed cached exchange rates for {}", baseCurrency, exception);
             }
         }
 
@@ -105,9 +144,9 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
             try {
                 redisTemplate.opsForValue().set(cacheKey, objectMapper.writeValueAsString(fresh), cacheTtl);
             } catch (JsonProcessingException exception) {
-                LOGGER.warn("Could not serialize exchange rates for Redis: {}", baseCurrency, exception);
+                log.warn("Could not serialize exchange rates for Redis: {}", baseCurrency, exception);
             } catch (RedisConnectionFailureException exception) {
-                LOGGER.warn("Redis unavailable while caching exchange rates for {}", baseCurrency, exception);
+                log.warn("Redis unavailable while caching exchange rates for {}", baseCurrency, exception);
             }
             return fresh;
         } catch (RestClientException exception) {

@@ -1,6 +1,6 @@
 package com.subtrack.repository;
 
-import com.subtrack.model.SubscriptionStatusChange;
+import com.subtrack.entity.SubscriptionStatusChange;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

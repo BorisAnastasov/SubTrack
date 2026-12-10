@@ -3,8 +3,8 @@ package com.subtrack.dto.request;
 import com.subtrack.constant.DbConstants;
 import com.subtrack.constant.MessageConstants;
 import com.subtrack.constant.ValidationConstants;
-import com.subtrack.model.enums.BillingCycle;
-import com.subtrack.model.enums.SubscriptionStatus;
+import com.subtrack.entity.enums.BillingCycle;
+import com.subtrack.entity.enums.SubscriptionStatus;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -34,6 +34,8 @@ public record UpdateSubscriptionRequest(
         String currency,
 
         BillingCycle billingCycle,
+
+        LocalDate startDate,
 
         LocalDate nextBillingDate,
 

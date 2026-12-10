@@ -3,7 +3,7 @@ package com.subtrack.dto.request;
 import com.subtrack.constant.DbConstants;
 import com.subtrack.constant.MessageConstants;
 import com.subtrack.constant.ValidationConstants;
-import com.subtrack.model.enums.BillingCycle;
+import com.subtrack.entity.enums.BillingCycle;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -38,6 +38,9 @@ public record CreateSubscriptionRequest(
         BillingCycle billingCycle,
 
         @NotNull(message = MessageConstants.VALIDATION_START_DATE_REQUIRED)
+        LocalDate startDate,
+
+        @NotNull(message = MessageConstants.VALIDATION_NEXT_BILLING_DATE_REQUIRED)
         LocalDate nextBillingDate,
 
         @Size(max = DbConstants.PAYMENT_METHOD_MAX_LENGTH)

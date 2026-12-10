@@ -1,6 +1,6 @@
 package com.subtrack.dto.response;
 
-import com.subtrack.model.enums.SubscriptionStatus;
+import com.subtrack.entity.enums.SubscriptionStatus;
 
 import java.time.LocalDateTime;
 

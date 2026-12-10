@@ -1,7 +1,9 @@
 package com.subtrack.controller;
 
 import com.subtrack.constant.ApiConstants;
+import com.subtrack.constant.ValidationConstants;
 import com.subtrack.dto.request.CreateSubscriptionRequest;
+import com.subtrack.dto.request.SubscriptionFilterRequest;
 import com.subtrack.dto.request.UpdateSubscriptionRequest;
 import com.subtrack.dto.request.UpdateSubscriptionStatusRequest;
 import com.subtrack.dto.response.CategoryOptionResponse;
@@ -16,12 +18,15 @@ import com.subtrack.repository.CategoryRepository;
 import com.subtrack.security.CustomUserDetails;
 import com.subtrack.service.SubscriptionService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,45 +36,49 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 
 @RestController
-@CrossOrigin(origins = "*")
 @RequiredArgsConstructor
+@Validated
 public class SubscriptionController {
 
     private final SubscriptionService subscriptionService;
     private final CategoryRepository categoryRepository;
 
-    @GetMapping(ApiConstants.SUBSCRIPTIONS)
+    @PostMapping(ApiConstants.SUBSCRIPTIONS_QUERY)
     public ResponseEntity<List<SubscriptionResponse>> getSubscriptions(
             @AuthenticationPrincipal CustomUserDetails user,
-            @RequestParam(required = false) String query,
-            @RequestParam(required = false) SubscriptionStatus status,
-            @RequestParam(required = false) Long categoryId,
-            @RequestParam(required = false) BillingCycle billingCycle,
-            @RequestParam(required = false) LocalDate fromDate,
-            @RequestParam(required = false) LocalDate toDate,
-            @RequestParam(defaultValue = "nextBillingDate") String sortBy,
-            @RequestParam(defaultValue = "asc") String sortDirection) {
-        return ResponseEntity.ok(subscriptionService.searchSubscriptions(
-                user.getId(), query, status, categoryId, billingCycle, fromDate, toDate, sortBy, sortDirection));
+            @Valid @RequestBody SubscriptionFilterRequest request) {
+        SubscriptionFilterRequest userRequest = new SubscriptionFilterRequest(
+                user.getId(),
+                request.searchTerm(),
+                request.status(),
+                request.categoryId(),
+                request.billingCycle(),
+                request.fromDate(),
+                request.toDate(),
+                request.subscriptionSortBy(),
+                request.sortDirection());
+        return ResponseEntity.ok(subscriptionService.searchSubscriptions(userRequest));
     }
 
     @GetMapping(ApiConstants.SUBSCRIPTIONS_UPCOMING)
     public ResponseEntity<List<SubscriptionResponse>> getUpcomingSubscriptions(
             @AuthenticationPrincipal CustomUserDetails user,
+            @Valid @Min(ValidationConstants.UPCOMMING_SUBSCRIPTIONS_DAYS_MIN) @Max(ValidationConstants.UPCOMMING_SUBSCRIPTIONS_DAYS_MAX)
             @RequestParam(defaultValue = "30") int days) {
-        return ResponseEntity.ok(subscriptionService.getUpcomingSubscriptions(user.getId(), days));
+        return ResponseEntity.ok(subscriptionService.getUpcomingSubscriptions(
+                user.getId(), days));
     }
 
     @GetMapping(ApiConstants.SUBSCRIPTIONS_SUMMARY)
     public ResponseEntity<SubscriptionSummaryResponse> getSummary(
             @AuthenticationPrincipal CustomUserDetails user,
-            @RequestParam(required = false) String currency) {
-        return ResponseEntity.ok(subscriptionService.getSummary(user.getId(), currency));
+            @Pattern(regexp = ValidationConstants.CURRENCY_REGEX) @RequestParam(required = false) String currency) {
+        return ResponseEntity.ok(subscriptionService.getSummary(
+                user.getId(), currency != null ? currency : user.getUser().getPreferredCurrency()));
     }
 
     @GetMapping(value = ApiConstants.SUBSCRIPTIONS_EXPORT, produces = "text/csv")
@@ -80,14 +89,14 @@ public class SubscriptionController {
                 .body(subscriptionService.exportSubscriptions(user.getId()));
     }
 
-    @PostMapping(ApiConstants.SUBSCRIPTIONS)
+    @PostMapping(ApiConstants.SUBSCRIPTIONS_CREATE)
     public ResponseEntity<SubscriptionResponse> createSubscription(
             @AuthenticationPrincipal CustomUserDetails user,
             @Valid @RequestBody CreateSubscriptionRequest request) {
         return ResponseEntity.ok(subscriptionService.createSubscription(user.getId(), request));
     }
 
-    @PutMapping(ApiConstants.SUBSCRIPTION_BY_ID)
+    @PutMapping(ApiConstants.SUBSCRIPTION_EDIT)
     public ResponseEntity<SubscriptionResponse> editSubscription(
             @AuthenticationPrincipal CustomUserDetails user,
             @PathVariable Long id,
@@ -123,7 +132,11 @@ public class SubscriptionController {
     }
 
     private CategoryOptionResponse toCategoryOption(Category category) {
-        return new CategoryOptionResponse(category.getId(), category.getName(), category.getColor());
+        return new CategoryOptionResponse(
+                category.getId(),
+                category.getName(),
+                category.getColor(),
+                category.getUser() != null);
     }
 
     private String toTitleCase(String value) {

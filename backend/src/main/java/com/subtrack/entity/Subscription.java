@@ -55,8 +55,14 @@ public class Subscription {
     @Column(name = "billing_cycle", nullable = false, length = DbConstants.ENUM_COLUMN_MAX_LENGTH)
     private BillingCycle billingCycle;
 
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
     @Column(name = "next_billing_date", nullable = false)
     private LocalDate nextBillingDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
 
     @Column(name = "payment_method", length = DbConstants.PAYMENT_METHOD_MAX_LENGTH)
     private String paymentMethod;

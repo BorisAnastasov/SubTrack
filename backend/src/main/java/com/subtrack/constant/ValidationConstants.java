@@ -4,6 +4,12 @@ public final class ValidationConstants {
 
     private ValidationConstants() { }
 
+    public static final int SEARCH_TERM_MAX_LENGTH = 100;
+
     public static final String CURRENCY_REGEX = "[A-Z]{3}";
     public static final String MIN_SUBSCRIPTION_PRICE = "0.01";
+
+    //subscription
+    public static final int UPCOMMING_SUBSCRIPTIONS_DAYS_MIN = 1;
+    public static final int UPCOMMING_SUBSCRIPTIONS_DAYS_MAX = 365;
 }
