@@ -3,11 +3,13 @@ package com.subtrack.service.impl;
 import com.subtrack.constant.MessageConstants;
 import com.subtrack.entity.RefreshToken;
 import com.subtrack.entity.User;
+import com.subtrack.exception.auth.AuthException;
 import com.subtrack.repository.RefreshTokenRepository;
 import com.subtrack.security.TokenGenerator;
 import com.subtrack.service.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +49,8 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     public RefreshToken verifyExpiration(RefreshToken token) {
         if (token.getExpiryDate().isBefore(Instant.now())) {
             refreshTokenRepository.delete(token);
-            throw new IllegalArgumentException(MessageConstants.ERROR_REFRESH_TOKEN_EXPIRED);
+            throw new AuthException(
+                    HttpStatus.UNAUTHORIZED, MessageConstants.ERROR_REFRESH_TOKEN_EXPIRED);
         }
         return token;
     }
