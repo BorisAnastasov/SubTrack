@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiRequest, authRequest, currencyRequest, subscriptionRequest } from "../api.js";
+import { ErrorAlert } from "../components/ErrorAlert.jsx";
 import { SubscriptionOverview } from "./subscription/components/SubscriptionOverview.jsx";
 import { TaxObligationOverview } from "./tax-obligation/components/TaxObligationOverview.jsx";
 
@@ -120,7 +121,7 @@ export function OverviewPage({ auth }) {
     const currency = event.target.value;
     setError("");
     try {
-      await authRequest("/api/account/preferred-currency", auth.accessToken, {
+      await authRequest("/api/settings/preferred-currency", auth.accessToken, {
         method: "PUT",
         body: JSON.stringify({ currency }),
       });
@@ -170,7 +171,7 @@ export function OverviewPage({ auth }) {
           ))}
         </div>
       </div>
-      {error && <div className="mb-[15px] rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" role="alert">{error}</div>}
+      {error && <ErrorAlert message={error} className="mb-[15px] rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" />}
       <div className="overview-panels mt-5" data-view={dashboardView}>
         <div
           className="overview-panel overview-subscriptions grid min-w-0 content-start gap-[15px]"
