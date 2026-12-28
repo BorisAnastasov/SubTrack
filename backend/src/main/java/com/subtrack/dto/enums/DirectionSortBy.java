@@ -1,5 +1,5 @@
 package com.subtrack.dto.enums;
 
-public enum SortDirection {
+public enum DirectionSortBy {
     ASCENDING, DESCENDING
 }
