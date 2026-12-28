@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { postAuth } from "../api.js";
+import { ErrorAlert, TimedMessage } from "../components/ErrorAlert.jsx";
 import { AuthLayout } from "./AuthLayout.jsx";
 
 export function ForgotPasswordPage({ theme, onToggleTheme }) {
@@ -34,7 +35,7 @@ export function ForgotPasswordPage({ theme, onToggleTheme }) {
         <h2 className="mt-[13px] mb-2 font-display text-[31px] font-semibold tracking-[-1.4px]">Forgot your password?</h2>
         <p className="m-0 text-[13px] leading-[1.6] text-muted">Enter your email and we’ll send you a secure reset link.</p>
       </div>
-      {message && <div className="mt-[-13px] mb-[19px] text-[12px] leading-[1.5] text-primary-hover" role="status">{message}</div>}
+      {message && <TimedMessage message={message} className="mt-[-13px] mb-[19px] text-[12px] leading-[1.5] text-primary-hover" />}
       <form className="grid gap-[19px]" onSubmit={handleSubmit}>
         <label className="grid gap-2 text-[12px] font-semibold text-secondary">
           <span>Email address</span>
@@ -50,7 +51,7 @@ export function ForgotPasswordPage({ theme, onToggleTheme }) {
             required
           />
         </label>
-        {error && <div className="rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" role="alert">{error}</div>}
+        {error && <ErrorAlert message={error} className="rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" />}
         <button className="mt-[3px] flex h-[50px] w-full items-center justify-between rounded-md bg-primary px-4 text-[13px] font-semibold text-surface transition hover:-translate-y-px hover:bg-primary-hover disabled:cursor-wait disabled:opacity-70" type="submit" disabled={isSubmitting}>
           <span>{isSubmitting ? "Please wait…" : "Send reset link"}</span>
         </button>
