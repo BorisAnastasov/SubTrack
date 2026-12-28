@@ -72,7 +72,7 @@ export function SubscriptionOverview({
       <section className="rounded-[9px] border border-border bg-surface p-[22px] max-[620px]:p-[15px]">
         <div className="mb-[17px] flex items-center justify-between gap-4 max-[620px]:items-start">
           <div><h2 className="mb-[5px] font-display text-lg tracking-[-0.5px]">Coming up</h2><p className="m-0 text-[11px] text-muted">Your nearest renewals</p></div>
-          <Link className="border-0 bg-transparent px-0 py-[5px] text-[12px] font-semibold text-primary-hover no-underline hover:underline" to="/account/subscriptions">View all</Link>
+          <Link className="border-0 bg-transparent px-0 py-[5px] text-[12px] font-semibold text-primary-hover no-underline hover:underline" to="/subscriptions">View all</Link>
         </div>
         {loading ? <p className="m-0 py-[17px] pb-1 text-[12px] text-muted">Loading renewals…</p> : upcoming.length ? (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-2.5">
@@ -94,7 +94,7 @@ export function SubscriptionOverview({
         {largestSubscriptions.length ? (
           <div className="grid grid-cols-2 gap-[9px] max-[900px]:grid-cols-1">
             {largestSubscriptions.map((item) => (
-              <Link className="grid min-w-0 grid-cols-[37px_minmax(0,1fr)_auto] items-center gap-[11px] rounded-[7px] border border-border p-[11px] text-inherit no-underline" to="/account/subscriptions" key={item.id}>
+              <Link className="grid min-w-0 grid-cols-[37px_minmax(0,1fr)_auto] items-center gap-[11px] rounded-[7px] border border-border p-[11px] text-inherit no-underline" to="/subscriptions" key={item.id}>
                 <span className="grid h-[37px] w-[37px] place-items-center rounded-[9px] bg-primary-tint font-bold text-primary-hover" style={item.categoryColor ? { backgroundColor: `${item.categoryColor}20`, color: item.categoryColor } : undefined}>
                   {item.name.slice(0, 1).toUpperCase()}
                 </span>

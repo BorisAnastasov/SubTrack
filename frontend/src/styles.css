@@ -177,12 +177,14 @@ body {
   padding: 0;
   opacity: 0;
   transform: translateX(-10px);
+  height: 0;
 }
 
 .overview-panels[data-view="subscriptions"] .overview-taxes {
   padding: 0;
   opacity: 0;
   transform: translateX(10px);
+  height: 0;
 }
 
 .overview-panels[data-view="subscriptions"] .overview-divider,

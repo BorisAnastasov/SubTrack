@@ -50,7 +50,7 @@ export function TaxObligationOverview({
         <section className="rounded-[9px] border border-border bg-surface p-[22px] max-[620px]:p-[15px]">
           <div className="mb-[17px] flex items-center justify-between gap-4">
             <div><h2 className="mb-[5px] font-display text-lg tracking-[-0.5px]">Upcoming tax payments</h2><p className="m-0 text-[11px] text-muted">Unpaid obligations due in the next 30 days</p></div>
-            <Link className="whitespace-nowrap text-[12px] font-semibold text-primary-hover no-underline hover:underline" to="/account/taxes">View all</Link>
+            <Link className="whitespace-nowrap text-[12px] font-semibold text-primary-hover no-underline hover:underline" to="/taxes">View all</Link>
           </div>
           {loadingUpcoming ? <p className="m-0 py-2 text-[12px] text-muted">Loading tax obligations…</p> : upcoming.length ? (
             <div className="grid gap-2">
@@ -70,7 +70,7 @@ export function TaxObligationOverview({
         <section className="rounded-[9px] border border-border bg-surface p-[22px] max-[620px]:p-[15px]">
           <div className="mb-[17px] flex items-center justify-between gap-4">
             <div><h2 className="mb-[5px] font-display text-lg tracking-[-0.5px]">Largest unpaid obligations</h2><p className="m-0 text-[11px] text-muted">Your highest unpaid tax amounts</p></div>
-            <Link className="whitespace-nowrap text-[12px] font-semibold text-primary-hover no-underline hover:underline" to="/account/taxes">Manage</Link>
+            <Link className="whitespace-nowrap text-[12px] font-semibold text-primary-hover no-underline hover:underline" to="/taxes">Manage</Link>
           </div>
           {loadingLargest ? <p className="m-0 py-2 text-[12px] text-muted">Loading obligations…</p> : largest.length ? (
             <div className="grid gap-2">

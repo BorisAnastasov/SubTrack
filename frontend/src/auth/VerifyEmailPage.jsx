@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { postAuth } from "../api.js";
+import { ErrorAlert, TimedMessage } from "../components/ErrorAlert.jsx";
 import { AuthLayout } from "./AuthLayout.jsx";
 
 export function VerifyEmailPage({ theme, onToggleTheme }) {
   const [searchParams] = useSearchParams();
-  const [status, setStatus] = useState({ loading: true, success: false, message: "" });
+  const [status, setStatus] = useState({ loading: true, success: false, error: false, message: "" });
   const [email, setEmail] = useState("");
   const [resending, setResending] = useState(false);
   const started = useRef(false);
@@ -16,7 +17,7 @@ export function VerifyEmailPage({ theme, onToggleTheme }) {
 
     const token = searchParams.get("token");
     if (!token) {
-      setStatus({ loading: false, success: false, message: "This verification link is missing its token." });
+      setStatus({ loading: false, success: false, error: true, message: "This verification link is missing its token." });
       return;
     }
 
@@ -24,11 +25,13 @@ export function VerifyEmailPage({ theme, onToggleTheme }) {
       .then((message) => setStatus({
         loading: false,
         success: true,
+        error: false,
         message: typeof message === "string" ? message : "Your email is verified. You can now sign in.",
       }))
       .catch((requestError) => setStatus({
         loading: false,
         success: false,
+        error: true,
         message: requestError.message || "We couldn't verify your email. Please request a new link.",
       }));
   }, [searchParams]);
@@ -38,7 +41,9 @@ export function VerifyEmailPage({ theme, onToggleTheme }) {
       <div className="mb-[34px]">
         <span className="text-[9px] font-bold tracking-[1.7px] text-muted">EMAIL VERIFICATION</span>
         <h2 className="mt-[13px] mb-2 font-display text-[31px] font-semibold tracking-[-1.4px]">{status.loading ? "Verifying your email…" : "Verification update"}</h2>
-        {!status.loading && <p className="m-0 text-[13px] leading-[1.6] text-muted" role="status">{status.message}</p>}
+        {!status.loading && (status.error
+          ? <ErrorAlert message={status.message} className="text-[13px] leading-[1.6] text-danger" />
+          : <TimedMessage message={status.message} className="m-0 text-[13px] leading-[1.6] text-muted" />)}
       </div>
       {!status.loading && !status.success && (
         <form
@@ -48,9 +53,9 @@ export function VerifyEmailPage({ theme, onToggleTheme }) {
             setResending(true);
             try {
               const message = await postAuth("resend-verification", { email });
-              setStatus({ loading: false, success: false, message });
+              setStatus({ loading: false, success: false, error: false, message });
             } catch (requestError) {
-              setStatus({ loading: false, success: false, message: requestError.message });
+              setStatus({ loading: false, success: false, error: true, message: requestError.message || "We couldn't send a verification link." });
             } finally {
               setResending(false);
             }

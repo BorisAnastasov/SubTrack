@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiRequest, authRequest, currencyRequest } from "../api.js";
+import { ErrorAlert } from "../components/ErrorAlert.jsx";
+import { ResetFiltersButton } from "../components/ResetFiltersButton.jsx";
 import { formatDate } from "../utils/date.js";
 import { TaxObligationForm } from "./tax-obligation/TaxObligationForm.jsx";
 import { TaxObligationList } from "./tax-obligation/components/TaxObligationList.jsx";
@@ -12,6 +14,8 @@ const initialFilters = {
   sortBy: "DUE_DATE",
   sortDirection: "ASCENDING",
 };
+
+const RESULTS_PER_PAGE = 6;
 
 function formatAmount(amount, currency) {
   try {
@@ -38,6 +42,7 @@ export function TaxObligationsPage({ auth }) {
   const [upcoming, setUpcoming] = useState([]);
   const [loadingUpcoming, setLoadingUpcoming] = useState(true);
   const [filters, setFilters] = useState(initialFilters);
+  const [visibleCount, setVisibleCount] = useState(RESULTS_PER_PAGE);
   const [upcomingDays, setUpcomingDays] = useState(30);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -70,7 +75,7 @@ export function TaxObligationsPage({ auth }) {
     const nextCurrency = event.target.value;
     setError("");
     try {
-      await authRequest("/api/account/preferred-currency", auth.accessToken, {
+      await authRequest("/api/settings/preferred-currency", auth.accessToken, {
         method: "PUT",
         body: JSON.stringify({ currency: nextCurrency }),
       });
@@ -139,6 +144,7 @@ export function TaxObligationsPage({ auth }) {
     let active = true;
     setLoadingList(true);
     setError("");
+    setVisibleCount(RESULTS_PER_PAGE);
     const timer = setTimeout(() => {
       apiRequest("/tax-obligations/query", auth.accessToken, {
         method: "POST",
@@ -168,6 +174,9 @@ export function TaxObligationsPage({ auth }) {
   function updateFilter(name, value) {
     setFilters((current) => ({ ...current, [name]: value }));
   }
+
+  const searchFiltersChanged = Object.keys(initialFilters).some((key) => filters[key] !== initialFilters[key]);
+  const visibleObligations = obligations.slice(0, visibleCount);
 
   function openForm(obligation = null) {
     setEditing(obligation);
@@ -249,7 +258,7 @@ export function TaxObligationsPage({ auth }) {
         </div>
       </div>
 
-      {error && <div className="mb-[15px] rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" role="alert">{error}</div>}
+      {error && <ErrorAlert message={error} className="mb-[15px] rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" />}
 
       <>
           <div className="mb-5 grid grid-cols-3 gap-[10px] max-[900px]:grid-cols-2 max-[420px]:grid-cols-1" aria-label="Tax obligation summary">
@@ -306,47 +315,79 @@ export function TaxObligationsPage({ auth }) {
 
           <section className="mt-5 rounded-[9px] border border-border bg-surface p-[22px] max-[620px]:mt-3 max-[620px]:p-[15px]" aria-label="All tax obligations">
             <div className="mb-[17px] flex items-center justify-between gap-4 max-[620px]:items-start">
-              <div><h2 className="mb-[5px] font-display text-lg tracking-[-0.5px]">All obligations</h2><p className="m-0 text-[11px] text-muted">{obligations.length} saved tax {obligations.length === 1 ? "obligation" : "obligations"}</p></div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="mb-[5px] font-display text-lg tracking-[-0.5px]">All obligations</h2>
+                  <ResetFiltersButton onClick={() => setFilters({ ...initialFilters })} disabled={!searchFiltersChanged} />
+                </div>
+                <p className="m-0 text-[11px] text-muted">{loadingList ? "Updating results…" : `Showing ${visibleObligations.length} of ${obligations.length} matching ${obligations.length === 1 ? "obligation" : "obligations"}`}</p>
+              </div>
               <div className="flex items-center gap-3">
                 {loadingList && <span className="text-[10px] text-muted" role="status">Loading…</span>}
                 <button className="flex h-9 w-auto items-center justify-center rounded-md border border-border bg-surface px-[13px] text-[11px] font-semibold text-secondary hover:bg-background disabled:cursor-not-allowed disabled:opacity-50" type="button" onClick={exportCsv} disabled={!obligations.length}>Export CSV</button>
               </div>
             </div>
             <div className="mb-[13px]" aria-label="Search and filter tax obligations">
-            <div className="grid grid-cols-4 gap-2 max-[900px]:grid-cols-2 max-[500px]:grid-cols-1">
-              <input className="col-span-2 min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10 max-[900px]:col-span-2 max-[500px]:col-span-1" aria-label="Search tax obligations" placeholder="Search by title…" value={filters.searchTerm} onChange={(event) => updateFilter("searchTerm", event.target.value)} />
-              <select className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" aria-label="Filter by payment status" value={filters.paid} onChange={(event) => updateFilter("paid", event.target.value)}>
-                <option value="ALL">All payment statuses</option>
-                <option value="UNPAID">Unpaid</option>
-                <option value="PAID">Paid</option>
-              </select>
-              <label className="grid gap-1 text-[9px] font-semibold text-muted">
-                Due from
-                <input className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" type="date" value={filters.fromDate} onChange={(event) => updateFilter("fromDate", event.target.value)} />
-              </label>
-              <label className="grid gap-1 text-[9px] font-semibold text-muted">
-                Due through
-                <input className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" type="date" value={filters.toDate} onChange={(event) => updateFilter("toDate", event.target.value)} />
-              </label>
-              <select className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" aria-label="Sort tax obligations by" value={filters.sortBy} onChange={(event) => updateFilter("sortBy", event.target.value)}>
-                <option value="DUE_DATE">Sort by due date</option>
-                <option value="TITLE">Sort by title</option>
-                <option value="AMOUNT">Sort by amount</option>
-                <option value="PAID">Sort by payment status</option>
-              </select>
-              <select className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" aria-label="Sort direction" value={filters.sortDirection} onChange={(event) => updateFilter("sortDirection", event.target.value)}>
-                <option value="ASCENDING">Ascending</option>
-                <option value="DESCENDING">Descending</option>
-              </select>
-            </div>
+              <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(180px,1fr)] gap-3 max-[700px]:grid-cols-1">
+                <input className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" aria-label="Search tax obligations" placeholder="Search by title…" value={filters.searchTerm} onChange={(event) => updateFilter("searchTerm", event.target.value)} />
+                <select className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" aria-label="Filter by payment status" value={filters.paid} onChange={(event) => updateFilter("paid", event.target.value)}>
+                  <option value="ALL">All payment statuses</option>
+                  <option value="UNPAID">Unpaid</option>
+                  <option value="PAID">Paid</option>
+                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="grid min-w-0 gap-1 text-[9px] font-semibold text-muted">
+                    Due from
+                    <input className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" type="date" value={filters.fromDate} onChange={(event) => updateFilter("fromDate", event.target.value)} />
+                  </label>
+                  <label className="grid min-w-0 gap-1 text-[9px] font-semibold text-muted">
+                    Due through
+                    <input className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" type="date" value={filters.toDate} onChange={(event) => updateFilter("toDate", event.target.value)} />
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" aria-label="Sort tax obligations by" value={filters.sortBy} onChange={(event) => updateFilter("sortBy", event.target.value)}>
+                    <option value="DUE_DATE">Sort by due date</option>
+                    <option value="TITLE">Sort by title</option>
+                    <option value="AMOUNT">Sort by amount</option>
+                    <option value="PAID">Sort by payment status</option>
+                  </select>
+                  <select className="min-h-[39px] min-w-0 rounded-md border border-border bg-white px-[11px] text-[11px] text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" aria-label="Sort direction" value={filters.sortDirection} onChange={(event) => updateFilter("sortDirection", event.target.value)}>
+                    <option value="ASCENDING">Ascending</option>
+                    <option value="DESCENDING">Descending</option>
+                  </select>
+                </div>
+              </div>
             </div>
             <TaxObligationList
-              obligations={obligations}
+              obligations={visibleObligations}
               currency={currency}
               onEdit={openForm}
               onTogglePaid={togglePaid}
               onDelete={deleteObligation}
             />
+            {!loadingList && visibleObligations.length > RESULTS_PER_PAGE && visibleObligations.length === obligations.length && (
+              <div className="mt-4 flex justify-center">
+                <button
+                  className="min-h-[39px] rounded-md border border-border bg-surface px-4 text-[11px] font-semibold text-secondary transition hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  type="button"
+                  onClick={() => setVisibleCount(RESULTS_PER_PAGE)}
+                >
+                  Show less
+                </button>
+              </div>
+            )}
+            {!loadingList && visibleObligations.length < obligations.length && (
+              <div className="mt-4 flex justify-center">
+                <button
+                  className="min-h-[39px] rounded-md border border-border bg-surface px-4 text-[11px] font-semibold text-secondary transition hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  type="button"
+                  onClick={() => setVisibleCount((count) => count + RESULTS_PER_PAGE)}
+                >
+                  Load more
+                </button>
+              </div>
+            )}
           </section>
         </>
 

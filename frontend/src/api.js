@@ -3,15 +3,29 @@ export const AUTH_STORAGE_KEY = "subtrack-auth";
 
 let refreshPromise;
 
+export class ApiUnavailableError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ApiUnavailableError";
+  }
+}
+
 export async function fetchApi(path, options) {
   try {
-    return await fetch(`${API_BASE_URL}${path}`, {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
       credentials: options?.credentials ?? "include",
     });
+    if (response.status >= 500) {
+      window.dispatchEvent(new CustomEvent("subtrack-api-error", {
+        detail: response.status === 503 ? 503 : 500,
+      }));
+    }
+    return response;
   } catch (error) {
     if (error instanceof TypeError) {
-      throw new Error("Unable to reach the API. Check that the backend is running and that VITE_API_BASE_URL is configured correctly.");
+      window.dispatchEvent(new CustomEvent("subtrack-api-error", { detail: 503 }));
+      throw new ApiUnavailableError("Unable to reach the API. Check that the backend is running and that VITE_API_BASE_URL is configured correctly.");
     }
     throw error;
   }
@@ -70,13 +84,21 @@ async function fetchAuthenticated(path, accessToken, options) {
 
   const latestAuth = readStoredAuth();
   if (latestAuth?.accessToken && latestAuth.accessToken !== currentToken) {
-    return fetchApi(path, withAccessToken(options, latestAuth.accessToken));
+    const retryResponse = await fetchApi(path, withAccessToken(options, latestAuth.accessToken));
+    if (retryResponse.status === 403) {
+      window.dispatchEvent(new Event("subtrack-access-denied"));
+    }
+    return retryResponse;
   }
 
   const refreshedAuth = await refreshAuth();
-  return refreshedAuth
-    ? fetchApi(path, withAccessToken(options, refreshedAuth.accessToken))
+  const retryResponse = refreshedAuth
+    ? await fetchApi(path, withAccessToken(options, refreshedAuth.accessToken))
     : response;
+  if (retryResponse.status === 403) {
+    window.dispatchEvent(new Event("subtrack-access-denied"));
+  }
+  return retryResponse;
 }
 
 async function readResponse(response) {
@@ -123,6 +145,20 @@ export async function postAuth(path, payload, accessToken) {
     ? await fetchAuthenticated(`/api/auth/${path}`, accessToken, options)
     : await fetchApi(`/api/auth/${path}`, options);
 
+  const responseBody = await readResponse(response);
+  if (!response.ok) {
+    throwResponseError(response, responseBody);
+  }
+  return responseBody;
+}
+
+export async function logoutAuth(accessToken) {
+  const response = await fetchApi("/api/auth/logout", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
   const responseBody = await readResponse(response);
   if (!response.ok) {
     throwResponseError(response, responseBody);

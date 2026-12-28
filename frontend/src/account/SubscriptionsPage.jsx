@@ -1,13 +1,69 @@
 import { useEffect, useState } from "react";
 import { authRequest, categoryRequest, currencyRequest, subscriptionRequest } from "../api.js";
+import { ErrorAlert } from "../components/ErrorAlert.jsx";
+import { ResetFiltersButton } from "../components/ResetFiltersButton.jsx";
 import { CategoryForm, SubscriptionForm } from "./SubscriptionForms.jsx";
 import { formatDate } from "../utils/date.js";
+
+const initialSearchFilters = {
+  search: "",
+  status: "ALL",
+  category: "ALL",
+  cycle: "ALL",
+  sortBy: "date",
+  sortDirection: "ASCENDING",
+};
+
+const RESULTS_PER_PAGE = 6;
+const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 function monthlyEquivalent(subscription) {
   const price = Number(subscription.price);
   if (subscription.billingCycle === "WEEKLY") return price * 52 / 12;
   if (subscription.billingCycle === "YEARLY") return price / 12;
   return price;
+}
+
+function shiftBillingDate(value, billingCycle, amount) {
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return null;
+
+  if (billingCycle === "WEEKLY") {
+    const date = new Date(Date.UTC(year, month - 1, day + amount * 7));
+    return date.toISOString().slice(0, 10);
+  }
+
+  const monthsToShift = billingCycle === "YEARLY" ? amount * 12 : amount;
+  const targetMonth = month - 1 + monthsToShift;
+  const targetYear = year + Math.floor(targetMonth / 12);
+  const normalizedMonth = ((targetMonth % 12) + 12) % 12;
+  const lastDayOfMonth = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(targetYear, normalizedMonth, Math.min(day, lastDayOfMonth)))
+    .toISOString()
+    .slice(0, 10);
+}
+
+function getCycleProgress(subscription) {
+  const nextBillingDate = subscription.nextBillingDate;
+  if (!nextBillingDate || !/^\d{4}-\d{2}-\d{2}$/.test(nextBillingDate)) return null;
+
+  const cycleStart = shiftBillingDate(nextBillingDate, subscription.billingCycle, -1);
+  if (!cycleStart) return null;
+
+  const today = new Date();
+  const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const todayTime = Date.parse(`${todayString}T00:00:00Z`);
+  const startTime = Date.parse(`${cycleStart}T00:00:00Z`);
+  const nextTime = Date.parse(`${nextBillingDate}T00:00:00Z`);
+  if (![todayTime, startTime, nextTime].every(Number.isFinite) || nextTime <= startTime) return null;
+
+  const daysRemaining = Math.max(0, Math.ceil((nextTime - todayTime) / DAY_IN_MILLISECONDS));
+  const cycleDays = (nextTime - startTime) / DAY_IN_MILLISECONDS;
+  return {
+    daysRemaining,
+    isOverdue: nextTime < todayTime,
+    percentageRemaining: Math.min(100, Math.round((daysRemaining / cycleDays) * 100)),
+  };
 }
 
 function formatCurrency(amount, currency) {
@@ -37,20 +93,21 @@ export function SubscriptionsPage({ auth }) {
   const [formSubscription, setFormSubscription] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [showCategoryForm, setShowCategoryForm] = useState(false);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [categoryFilter, setCategoryFilter] = useState("ALL");
-  const [cycleFilter, setCycleFilter] = useState("ALL");
+  const [search, setSearch] = useState(initialSearchFilters.search);
+  const [visibleCount, setVisibleCount] = useState(RESULTS_PER_PAGE);
+  const [statusFilter, setStatusFilter] = useState(initialSearchFilters.status);
+  const [categoryFilter, setCategoryFilter] = useState(initialSearchFilters.category);
+  const [cycleFilter, setCycleFilter] = useState(initialSearchFilters.cycle);
   const [upcomingDays, setUpcomingDays] = useState(30);
-  const [sortBy, setSortBy] = useState("date");
-  const [sortDirection, setSortDirection] = useState("ASCENDING");
+  const [sortBy, setSortBy] = useState(initialSearchFilters.sortBy);
+  const [sortDirection, setSortDirection] = useState(initialSearchFilters.sortDirection);
   const [summaryCurrency, setSummaryCurrency] = useState(auth.preferredCurrency || "EUR");
 
   async function changePreferredCurrency(event) {
     const currency = event.target.value;
     setFeatureError("");
     try {
-      await authRequest("/api/account/preferred-currency", auth.accessToken, {
+      await authRequest("/api/settings/preferred-currency", auth.accessToken, {
         method: "PUT",
         body: JSON.stringify({ currency }),
       });
@@ -94,6 +151,8 @@ export function SubscriptionsPage({ auth }) {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setVisibleCount(RESULTS_PER_PAGE);
     const timer = setTimeout(() => loadSubscriptions(() => active), search ? 250 : 0);
     return () => {
       active = false;
@@ -242,6 +301,22 @@ export function SubscriptionsPage({ auth }) {
   }
 
   const filteredSubscriptions = subscriptions;
+  const visibleSubscriptions = filteredSubscriptions.slice(0, visibleCount);
+  const searchFiltersChanged = search !== initialSearchFilters.search
+    || statusFilter !== initialSearchFilters.status
+    || categoryFilter !== initialSearchFilters.category
+    || cycleFilter !== initialSearchFilters.cycle
+    || sortBy !== initialSearchFilters.sortBy
+    || sortDirection !== initialSearchFilters.sortDirection;
+
+  function resetSearchFilters() {
+    setSearch(initialSearchFilters.search);
+    setStatusFilter(initialSearchFilters.status);
+    setCategoryFilter(initialSearchFilters.category);
+    setCycleFilter(initialSearchFilters.cycle);
+    setSortBy(initialSearchFilters.sortBy);
+    setSortDirection(initialSearchFilters.sortDirection);
+  }
 
   return (
     <>
@@ -257,8 +332,8 @@ export function SubscriptionsPage({ auth }) {
             setShowForm(true);
           }}><span><span aria-hidden="true">+</span> Add subscription</span></button>
         </div>
-        {error && <div className="mb-[15px] rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" role="alert">{error}</div>}
-        {featureError && <div className="mb-[15px] rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" role="alert">{featureError}</div>}
+        {error && <ErrorAlert message={error} className="mb-[15px] rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" />}
+        {featureError && <ErrorAlert message={featureError} className="mb-[15px] rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" />}
 
         <section className="grid grid-cols-3 gap-[15px] max-[900px]:grid-cols-2 max-[620px]:gap-[9px]" aria-label="Subscription totals">
           <article className="flex min-h-[130px] flex-col gap-[11px] rounded-[9px] border border-border bg-surface p-5 max-[620px]:min-h-[105px] max-[620px]:p-4 justify-center">
@@ -347,7 +422,13 @@ export function SubscriptionsPage({ auth }) {
 
         <section className="mt-5 rounded-[9px] border border-border bg-surface p-[22px] max-[620px]:mt-3 max-[620px]:p-[15px]">
           <div className="mb-[17px] flex items-center justify-between gap-4 max-[620px]:items-start">
-            <div><h2 className="mb-[5px] font-display text-lg tracking-[-0.5px]">All subscriptions</h2><p className="m-0 text-[11px] text-muted">{subscriptions.length} saved recurring {subscriptions.length === 1 ? "payment" : "payments"}</p></div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="mb-[5px] font-display text-lg tracking-[-0.5px]">All subscriptions</h2>
+                <ResetFiltersButton onClick={resetSearchFilters} disabled={!searchFiltersChanged} />
+              </div>
+              <p className="m-0 text-[11px] text-muted">{loading ? "Updating results…" : `Showing ${visibleSubscriptions.length} of ${filteredSubscriptions.length} matching ${filteredSubscriptions.length === 1 ? "payment" : "payments"}`}</p>
+            </div>
             <button className="flex h-9 w-auto items-center justify-center rounded-md border border-border bg-surface px-[13px] text-[11px] font-semibold text-secondary hover:bg-background disabled:cursor-not-allowed disabled:opacity-50" type="button" onClick={exportCsv} disabled={!filteredSubscriptions.length}>Export CSV</button>
           </div>
           <div className="mb-[13px] grid grid-cols-[minmax(170px,1fr)_repeat(5,minmax(120px,0.6fr))] gap-2 max-[900px]:grid-cols-2 max-[620px]:grid-cols-2">
@@ -371,23 +452,44 @@ export function SubscriptionsPage({ auth }) {
             </select>
           </div>
           {loading ? <p className="m-0 py-[17px] pb-1 text-[12px] text-muted">Loading subscriptions…</p> : filteredSubscriptions.length ? (
-            <div className="grid gap-[9px]">{filteredSubscriptions.map((item) => (
-              <article className="grid grid-cols-[37px_minmax(0,1fr)_135px_190px] items-center gap-[14px] rounded-lg border border-border bg-white p-[15px] max-[900px]:grid-cols-[37px_minmax(0,1fr)_135px] max-[900px]:gap-2.5 max-[620px]:grid-cols-[37px_minmax(0,1fr)_120px] max-[620px]:p-3" key={item.id}>
+            <div className="grid gap-[9px] overflow-x-auto">{visibleSubscriptions.map((item) => {
+              const cycleProgress = item.status === "ACTIVE" ? getCycleProgress(item) : null;
+              return (
+              <article className="flex min-w-[620px] items-center gap-2.5 rounded-lg border border-border bg-white p-3" key={item.id}>
                 <span className="grid h-[37px] w-[37px] flex-none place-items-center rounded-[9px] bg-primary-tint font-bold text-primary-hover" style={item.categoryColor ? { backgroundColor: `${item.categoryColor}20`, color: item.categoryColor } : undefined}>
                   {item.name.slice(0, 1).toUpperCase()}
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-[9px]"><h3 className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px]">{item.name}</h3><span className={`rounded-full px-[7px] py-1 text-[9px] font-semibold capitalize ${item.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : item.status === "PAUSED" ? "bg-yellow-50 text-yellow-700" : "bg-red-50 text-red-700"}`}>{item.status.toLowerCase()}</span></div>
                   <p className="mt-[5px] mb-0 text-[10px] text-muted">{item.categoryName || "Uncategorized"} · {item.billingCycle.toLowerCase()} · Next {formatDate(item.nextBillingDate)}</p>
                   {item.paymentMethod && <small className="mt-[5px] block text-[10px] text-muted">{item.paymentMethod}</small>}
                   {item.notes && <small className="mt-[5px] block max-w-[440px] overflow-hidden text-ellipsis whitespace-nowrap text-[10px] text-muted">{item.notes}</small>}
                 </div>
-                <div className="grid min-w-0 gap-1 text-right">
+                {cycleProgress && (
+                  <div className="grid w-[180px] shrink-0 content-center gap-1" aria-label="Billing cycle remaining">
+                    <span className="truncate text-[9px] leading-3 text-muted">
+                      {cycleProgress.isOverdue ? "0 days left" : `${cycleProgress.daysRemaining} ${cycleProgress.daysRemaining === 1 ? "day" : "days"} left`}
+                    </span>
+                    <div
+                      className="h-1 overflow-hidden rounded-full bg-border/60"
+                      role="progressbar"
+                      aria-label="Time remaining in billing cycle"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={cycleProgress.percentageRemaining}
+                      aria-valuetext={`${cycleProgress.daysRemaining} ${cycleProgress.daysRemaining === 1 ? "day" : "days"} remaining`}
+                    >
+                      <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${cycleProgress.percentageRemaining}%` }} />
+                    </div>
+                  </div>
+                )}
+                {!cycleProgress && <div className="w-[180px] shrink-0" aria-hidden="true" />}
+                <div className="grid w-[110px] shrink-0 gap-1 text-right">
                   <strong className="text-[12px]">{formatCurrency(Number(item.price), item.currency)}</strong>
                   <small className="text-[9px] text-muted">per {item.billingCycle.toLowerCase()}</small>
                   <small className="text-[9px] text-muted">{formatCurrency(monthlyEquivalent(item), item.currency)} / mo</small>
                 </div>
-                <div className="flex max-w-[190px] flex-wrap items-center justify-end gap-[9px] max-[900px]:col-start-2 max-[900px]:col-end-4 max-[900px]:max-w-none max-[900px]:justify-start">
+                <div className="flex shrink-0 flex-nowrap items-center justify-end gap-[9px] whitespace-nowrap">
                   <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-primary-hover hover:underline" type="button" onClick={() => openEdit(item)}>Edit</button>
                   {item.status === "ACTIVE" && <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-primary-hover hover:underline" type="button" onClick={() => changeStatus(item, "PAUSED")}>Pause</button>}
                   {item.status === "PAUSED" && <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-primary-hover hover:underline" type="button" onClick={() => changeStatus(item, "ACTIVE")}>Resume</button>}
@@ -401,8 +503,31 @@ export function SubscriptionsPage({ auth }) {
                   </details>}
                 </div>
               </article>
-            ))}</div>
+              );
+            })}</div>
           ) : <p className="m-0 py-[17px] pb-1 text-[12px] text-muted">{subscriptions.length ? "No subscriptions match those filters." : "No subscriptions yet. Add one to get started."}</p>}
+          {!loading && visibleSubscriptions.length > RESULTS_PER_PAGE && visibleSubscriptions.length === filteredSubscriptions.length && (
+            <div className="mt-4 flex justify-center">
+              <button
+                className="min-h-[39px] rounded-md border border-border bg-surface px-4 text-[11px] font-semibold text-secondary transition hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                type="button"
+                onClick={() => setVisibleCount(RESULTS_PER_PAGE)}
+              >
+                Show less
+              </button>
+            </div>
+          )}
+          {!loading && visibleSubscriptions.length < filteredSubscriptions.length && (
+            <div className="mt-4 flex justify-center">
+              <button
+                className="min-h-[39px] rounded-md border border-border bg-surface px-4 text-[11px] font-semibold text-secondary transition hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                type="button"
+                onClick={() => setVisibleCount((count) => count + RESULTS_PER_PAGE)}
+              >
+                Load more
+              </button>
+            </div>
+          )}
         </section>
       </section>
       {showForm && <SubscriptionForm

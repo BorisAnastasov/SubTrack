@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ErrorAlert } from "../components/ErrorAlert.jsx";
 import { formatDate, isValidDate } from "../utils/date.js";
 
 export function SubscriptionForm({ initialSubscription, categories, preferredCurrency = "EUR", busy, onSubmit, onCancel }) {
@@ -10,6 +11,7 @@ export function SubscriptionForm({ initialSubscription, categories, preferredCur
     startDate: initialSubscription.startDate || "",
     nextBillingDate: initialSubscription.nextBillingDate,
     paymentMethod: initialSubscription.paymentMethod || "",
+    reminderDaysBefore: initialSubscription.reminderDaysBefore ?? "",
     categoryId: initialSubscription.categoryId || "",
     notes: initialSubscription.notes || "",
   } : {
@@ -20,6 +22,7 @@ export function SubscriptionForm({ initialSubscription, categories, preferredCur
     startDate: "",
     nextBillingDate: "",
     paymentMethod: "",
+    reminderDaysBefore: "",
     categoryId: "",
     notes: "",
   });
@@ -46,6 +49,7 @@ export function SubscriptionForm({ initialSubscription, categories, preferredCur
         price: Number(form.price),
         categoryId: form.categoryId ? Number(form.categoryId) : null,
         paymentMethod: form.paymentMethod.trim(),
+        reminderDaysBefore: form.reminderDaysBefore === "" ? null : Number(form.reminderDaysBefore),
         notes: form.notes.trim(),
       });
     } catch (requestError) {
@@ -98,6 +102,19 @@ export function SubscriptionForm({ initialSubscription, categories, preferredCur
             <span>Next billing date</span>
             <input className="h-[41px] w-full rounded-md border border-border bg-white px-[11px] text-[12px] font-normal text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" name="nextBillingDate" type="date" placeholder="YYYY-MM-DD" value={form.nextBillingDate} onChange={updateField} required />
           </label>
+          <label className="grid gap-2 text-[11px] font-semibold text-secondary">
+            <span>Renewal reminder override</span>
+            <input
+              className="h-[41px] w-full rounded-md border border-border bg-white px-[11px] text-[12px] font-normal text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10"
+              name="reminderDaysBefore"
+              type="number"
+              min="0"
+              max="365"
+              value={form.reminderDaysBefore}
+              onChange={updateField}
+              placeholder="Use account default"
+            />
+          </label>
           <div className="grid grid-cols-2 gap-3 max-[620px]:grid-cols-1 max-[620px]:gap-[14px]">
             <label className="grid gap-2 text-[11px] font-semibold text-secondary">
               <span>Category</span>
@@ -115,7 +132,7 @@ export function SubscriptionForm({ initialSubscription, categories, preferredCur
             <span>Notes</span>
             <textarea className="w-full resize-y rounded-md border border-border bg-white px-[11px] py-2.5 text-[12px] font-normal text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" name="notes" value={form.notes} onChange={updateField} rows="3" maxLength="2000" placeholder="Anything you want to remember" />
           </label>
-          {error && <div className="rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" role="alert">{error}</div>}
+          {error && <ErrorAlert message={error} className="rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" />}
           <div className="mt-1 flex justify-end gap-[9px]">
             <button className="flex h-[42px] w-auto items-center justify-center rounded-md border border-border bg-surface px-4 text-[11px] font-semibold text-secondary hover:bg-background disabled:cursor-not-allowed disabled:opacity-50" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
             <button className="flex h-[42px] min-w-[140px] w-auto items-center justify-center rounded-md bg-primary px-4 text-[11px] font-semibold text-surface hover:bg-primary-hover disabled:cursor-wait disabled:opacity-70" type="submit" disabled={busy}>
@@ -163,7 +180,7 @@ export function CategoryForm({ busy, onSubmit, onCancel }) {
             <span>Color</span>
             <input className="h-[39px] w-[54px] rounded-md border border-border bg-white p-1" type="color" value={color} onChange={(event) => setColor(event.target.value)} />
           </label>
-          {error && <div className="rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" role="alert">{error}</div>}
+          {error && <ErrorAlert message={error} className="rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" />}
           <div className="mt-1 flex justify-end gap-[9px]">
             <button className="flex h-[42px] w-auto items-center justify-center rounded-md border border-border bg-surface px-4 text-[11px] font-semibold text-secondary hover:bg-background disabled:cursor-not-allowed disabled:opacity-50" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
             <button className="flex h-[42px] min-w-[140px] w-auto items-center justify-center rounded-md bg-primary px-4 text-[11px] font-semibold text-surface hover:bg-primary-hover disabled:cursor-wait disabled:opacity-70" type="submit" disabled={busy}>

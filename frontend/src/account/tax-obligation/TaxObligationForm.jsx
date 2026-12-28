@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ErrorAlert } from "../../components/ErrorAlert.jsx";
 
 export function TaxObligationForm({ initialObligation, onSubmit, onCancel, saving = false, error = "" }) {
   const [form, setForm] = useState(() => initialObligation ? {
@@ -43,7 +44,7 @@ export function TaxObligationForm({ initialObligation, onSubmit, onCancel, savin
           <button className="border-0 bg-transparent px-[3px] text-[25px] leading-none text-muted" type="button" aria-label="Close form" onClick={onCancel}>×</button>
         </div>
         <form className="grid gap-[14px]" onSubmit={handleSubmit}>
-          {error && <div className="rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" role="alert">{error}</div>}
+          {error && <ErrorAlert message={error} className="rounded-md border border-danger/25 bg-danger/5 px-3 py-[11px] text-[12px] leading-[1.5] text-danger" />}
           <label className="grid gap-2 text-[11px] font-semibold text-secondary">
             <span>Title</span>
             <input className="h-[41px] w-full rounded-md border border-border bg-white px-[11px] text-[12px] font-normal text-secondary outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/10" name="title" value={form.title} onChange={update} maxLength={100} required />
