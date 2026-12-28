@@ -1,8 +1,5 @@
 package com.subtrack.constant;
 
-import lombok.Getter;
-
-@Getter
 public class RoleConstants {
 
     private RoleConstants() { }
