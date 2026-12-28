@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,6 +34,7 @@ import java.util.List;
 @RestController
 @RequiredArgsConstructor
 @Validated
+@PreAuthorize("hasRole('USER') and !hasRole('ADMIN')")
 public class TaxObligationController {
 
     private final TaxObligationService taxObligationService;
@@ -48,7 +50,7 @@ public class TaxObligationController {
                 request.fromDate(),
                 request.toDate(),
                 request.sortBy(),
-                request.sortDirection());
+                request.directionSortBy());
         return ResponseEntity.ok(taxObligationService.searchTaxObligations(userRequest));
     }
 

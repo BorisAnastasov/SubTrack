@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,6 +43,7 @@ import java.util.List;
 @RestController
 @RequiredArgsConstructor
 @Validated
+@PreAuthorize("hasRole('USER') and !hasRole('ADMIN')")
 public class SubscriptionController {
 
     private final SubscriptionService subscriptionService;
@@ -60,14 +62,14 @@ public class SubscriptionController {
                 request.fromDate(),
                 request.toDate(),
                 request.subscriptionSortBy(),
-                request.sortDirection());
+                request.directionSortBy());
         return ResponseEntity.ok(subscriptionService.searchSubscriptions(userRequest));
     }
 
     @GetMapping(ApiConstants.SUBSCRIPTIONS_UPCOMING)
     public ResponseEntity<List<SubscriptionResponse>> getUpcomingSubscriptions(
             @AuthenticationPrincipal CustomUserDetails user,
-            @Valid @Min(ValidationConstants.UPCOMMING_SUBSCRIPTIONS_DAYS_MIN) @Max(ValidationConstants.UPCOMMING_SUBSCRIPTIONS_DAYS_MAX)
+            @Valid @Min(ValidationConstants.UPCOMING_SUBSCRIPTIONS_DAYS_MIN) @Max(ValidationConstants.UPCOMING_SUBSCRIPTIONS_DAYS_MAX)
             @RequestParam(defaultValue = "30") int days) {
         return ResponseEntity.ok(subscriptionService.getUpcomingSubscriptions(
                 user.getId(), days));
