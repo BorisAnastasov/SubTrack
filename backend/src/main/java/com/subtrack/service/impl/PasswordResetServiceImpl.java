@@ -4,7 +4,8 @@ import com.subtrack.dto.request.ForgotPasswordRequest;
 import com.subtrack.dto.request.ResetPasswordRequest;
 import com.subtrack.entity.PasswordResetToken;
 import com.subtrack.entity.User;
-import com.subtrack.exception.UserNotFoundException;
+import com.subtrack.exception.auth.AuthException;
+import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.PasswordResetTokenRepository;
 import com.subtrack.repository.UserRepository;
 import com.subtrack.security.TokenGenerator;
@@ -12,18 +13,15 @@ import com.subtrack.service.EmailService;
 import com.subtrack.service.PasswordResetService;
 import com.subtrack.service.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
 
+import static com.subtrack.constant.MessageConstants.ERROR_RESET_PASSWORD_TOKEN_EXPIRED;
+import static com.subtrack.constant.MessageConstants.ERROR_RESET_PASSWORD_TOKEN_INVALID;
 import static com.subtrack.constant.MessageConstants.ERROR_USER_EMAIL_NOT_FOUND;
 
 @Service
@@ -64,9 +62,13 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
         PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(tokenGenerator.hashToken(request.token()))
-                .orElseThrow(() -> new IllegalArgumentException("Password reset link is invalid or already used"));
+                .orElseThrow(() -> new AuthException(
+                        HttpStatus.BAD_REQUEST,
+                        ERROR_RESET_PASSWORD_TOKEN_INVALID));
         if (resetToken.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new IllegalArgumentException("Password reset link has expired");
+            throw new AuthException(
+                    HttpStatus.BAD_REQUEST,
+                    ERROR_RESET_PASSWORD_TOKEN_EXPIRED);
         }
 
         User user = resetToken.getUser();
@@ -75,7 +77,4 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         passwordResetTokenRepository.delete(resetToken);
         refreshTokenService.deleteByUserId(user.getId());
     }
-
-
-
 }
