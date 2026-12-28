@@ -1,7 +1,7 @@
 package com.subtrack.service.impl;
 
 import com.subtrack.service.EmailService;
-import com.subtrack.service.RenewalReminderEmailItem;
+import com.subtrack.dto.response.RenewalReminderEmailItem;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -91,7 +91,7 @@ public class EmailServiceImpl implements EmailService {
                 renewals.size() == 1 ? "A payment is coming up" : "Your upcoming payments",
                 htmlItems.toString(),
                 "Open SubTrack",
-                frontendUrl.replaceAll("/+$", "") + "/account",
+                frontendUrl.replaceAll("/+$", "") + "/",
                 "You received this digest because these subscriptions are active in your SubTrack account."
         );
         sendHtmlEmail(toEmail, "Your upcoming subscription renewals", text.toString(), html);

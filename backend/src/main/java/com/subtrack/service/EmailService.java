@@ -1,5 +1,7 @@
 package com.subtrack.service;
 
+import com.subtrack.dto.response.RenewalReminderEmailItem;
+
 import java.util.List;
 
 public interface EmailService {
