@@ -13,6 +13,7 @@ public final class DbConstants {
     public static final int PASSWORD_MIN_LENGTH = 6;
     public static final int EMAIL_MAX_LENGTH = 255;
     public static final int PASSWORD_HASH_MAX_LENGTH = 255;
+    public static final int TOKEN_HASH_LENGTH = 64;
 
     // Category
     public static final int CATEGORY_NAME_MAX_LENGTH = 100;
