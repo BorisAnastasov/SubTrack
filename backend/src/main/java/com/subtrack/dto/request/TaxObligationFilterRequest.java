@@ -2,7 +2,7 @@ package com.subtrack.dto.request;
 
 import com.subtrack.constant.MessageConstants;
 import com.subtrack.constant.ValidationConstants;
-import com.subtrack.dto.enums.SortDirection;
+import com.subtrack.dto.enums.DirectionSortBy;
 import com.subtrack.dto.enums.TaxObligationSortBy;
 import jakarta.validation.constraints.Size;
 
@@ -18,10 +18,10 @@ public record TaxObligationFilterRequest(
         LocalDate fromDate,
         LocalDate toDate,
         TaxObligationSortBy sortBy,
-        SortDirection sortDirection
+        DirectionSortBy directionSortBy
 ) {
     public TaxObligationFilterRequest(Long userId, int days) {
         this(userId, null, false, LocalDate.now(), LocalDate.now().plusDays(days),
-                TaxObligationSortBy.DUE_DATE, SortDirection.ASCENDING);
+                TaxObligationSortBy.DUE_DATE, DirectionSortBy.ASCENDING);
     }
 }

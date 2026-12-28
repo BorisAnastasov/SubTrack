@@ -1,7 +1,7 @@
 package com.subtrack.service.impl;
 
 import com.subtrack.constant.MessageConstants;
-import com.subtrack.dto.enums.SortDirection;
+import com.subtrack.dto.enums.DirectionSortBy;
 import com.subtrack.dto.enums.TaxObligationSortBy;
 import com.subtrack.dto.request.CreateTaxObligationRequest;
 import com.subtrack.dto.request.TaxObligationFilterRequest;
@@ -10,7 +10,8 @@ import com.subtrack.dto.response.TaxObligationResponse;
 import com.subtrack.dto.response.TaxObligationSummaryResponse;
 import com.subtrack.entity.TaxObligation;
 import com.subtrack.entity.User;
-import com.subtrack.exception.UserNotFoundException;
+import com.subtrack.exception.tax.TaxObligationNotFoundException;
+import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.TaxObligationRepository;
 import com.subtrack.repository.UserRepository;
 import com.subtrack.service.TaxObligationService;
@@ -39,13 +40,13 @@ public class TaxObligationServiceImpl implements TaxObligationService {
     public List<TaxObligationResponse> searchTaxObligations(TaxObligationFilterRequest request) {
         if (request.fromDate() != null && request.toDate() != null
                 && request.fromDate().isAfter(request.toDate())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fromDate must not be after toDate");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MessageConstants.ERROR_DATE_RANGE_INVALID);
         }
 
         String searchTerm = request.searchTerm() == null
                 ? null
                 : request.searchTerm().trim().toLowerCase(Locale.ROOT);
-        Comparator<TaxObligation> comparator = obligationComparator(request.sortBy(), request.sortDirection());
+        Comparator<TaxObligation> comparator = obligationComparator(request.sortBy(), request.directionSortBy());
 
         return taxObligationRepository.findByUserId(request.userId()).stream()
                 .filter(item -> request.isPaid() == null || item.isPaid() == request.isPaid())
@@ -61,7 +62,8 @@ public class TaxObligationServiceImpl implements TaxObligationService {
     @Transactional(readOnly = true)
     public List<TaxObligationResponse> getUpcomingTaxObligations(Long userId, int days) {
         if (days < 1 || days > 365) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Days must be between 1 and 365.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, MessageConstants.ERROR_UPCOMING_DAYS_RANGE_INVALID);
         }
         return searchTaxObligations(new TaxObligationFilterRequest(userId, days));
     }
@@ -179,8 +181,8 @@ public class TaxObligationServiceImpl implements TaxObligationService {
 
     private TaxObligation getOwnedObligation(Long userId, Long obligationId) {
         return taxObligationRepository.findByIdAndUserId(obligationId, userId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, MessageConstants.ERROR_TAX_OBLIGATION_NOT_FOUND + obligationId));
+                .orElseThrow(() -> new TaxObligationNotFoundException(
+                        MessageConstants.ERROR_TAX_OBLIGATION_NOT_FOUND + obligationId));
     }
 
     private TaxObligationResponse toResponse(TaxObligation obligation) {
@@ -194,7 +196,7 @@ public class TaxObligationServiceImpl implements TaxObligationService {
     }
 
     private Comparator<TaxObligation> obligationComparator(
-            TaxObligationSortBy sortBy, SortDirection sortDirection) {
+            TaxObligationSortBy sortBy, DirectionSortBy directionSortBy) {
         sortBy = sortBy == null ? TaxObligationSortBy.DUE_DATE : sortBy;
         Comparator<TaxObligation> comparator = switch (sortBy) {
             case TITLE -> Comparator.comparing(TaxObligation::getTitle, String.CASE_INSENSITIVE_ORDER);
@@ -202,7 +204,7 @@ public class TaxObligationServiceImpl implements TaxObligationService {
             case PAID -> Comparator.comparing(TaxObligation::isPaid);
             case DUE_DATE -> Comparator.comparing(TaxObligation::getDueDate);
         };
-        if (sortDirection == SortDirection.DESCENDING) {
+        if (directionSortBy == DirectionSortBy.DESCENDING) {
             return comparator.reversed();
         }
         return comparator;

@@ -14,7 +14,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record UpdateTaxObligationRequest(
-        @Size(max = DbConstants.TAX_TITLE_MAX_LENGTH)
+        @Size(max = DbConstants.TAX_TITLE_MAX_LENGTH, message = MessageConstants.VALIDATION_TAX_TITLE_TOO_LONG)
         @Pattern(regexp = ".*\\S.*", message = MessageConstants.VALIDATION_NAME_REQUIRED)
         String title,
 
@@ -22,13 +22,15 @@ public record UpdateTaxObligationRequest(
                 value = ValidationConstants.MIN_SUBSCRIPTION_PRICE,
                 message = MessageConstants.VALIDATION_PRICE_POSITIVE)
         @Digits(integer = DbConstants.DECIMAL_PRECISION - DbConstants.DECIMAL_SCALE,
-                fraction = DbConstants.DECIMAL_SCALE)
+                fraction = DbConstants.DECIMAL_SCALE, message = MessageConstants.VALIDATION_DECIMAL_FORMAT)
         BigDecimal amount,
 
         LocalDate dueDate,
 
-        @Min(0)
-        @Max(365)
+        @Min(value = ValidationConstants.REMINDER_DAYS_BEFORE_MIN,
+                message = MessageConstants.VALIDATION_REMINDER_DAYS_RANGE)
+        @Max(value = ValidationConstants.REMINDER_DAYS_BEFORE_MAX,
+                message = MessageConstants.VALIDATION_REMINDER_DAYS_RANGE)
         Integer reminderDaysBefore,
 
         Boolean isPaid
