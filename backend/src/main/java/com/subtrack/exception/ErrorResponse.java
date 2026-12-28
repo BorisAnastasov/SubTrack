@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 public record ErrorResponse(
         int status,
@@ -15,7 +16,11 @@ public record ErrorResponse(
         Map<String, String> fieldErrors
 ) {
     public ErrorResponse {
-        fieldErrors = fieldErrors == null ? Map.of() : Map.copyOf(fieldErrors);
+        fieldErrors = fieldErrors == null
+                ? Map.of()
+                : fieldErrors.entrySet().stream()
+                .filter(e -> e.getKey() != null && e.getValue() != null)
+                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     public static ErrorResponse of(HttpStatus status, String code, String message, String path) {
@@ -26,25 +31,6 @@ public record ErrorResponse(
                 message,
                 path,
                 Instant.now(),
-                Map.of()
-        );
-    }
-
-    public static ErrorResponse withFieldErrors(
-            HttpStatus status,
-            String code,
-            String message,
-            String path,
-            Map<String, String> fieldErrors
-    ) {
-        return new ErrorResponse(
-                status.value(),
-                status.getReasonPhrase(),
-                code,
-                message,
-                path,
-                Instant.now(),
-                fieldErrors
-        );
+                Map.of());
     }
 }
