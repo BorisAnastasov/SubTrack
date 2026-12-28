@@ -1,4 +1,4 @@
-package com.subtrack.exception;
+package com.subtrack.exception.user;
 
 public class UserNotFoundException extends RuntimeException{
     public UserNotFoundException(String message) {
