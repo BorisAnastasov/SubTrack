@@ -19,16 +19,17 @@ public record UpdateSubscriptionRequest(
 
         @NotBlank(message = MessageConstants.VALIDATION_NAME_REQUIRED)
         @Size(max = DbConstants.SUBSCRIPTION_NAME_MAX_LENGTH,
-                message = MessageConstants.VALIDATION_NAME_TOO_LONG)
+                message = MessageConstants.VALIDATION_SUBSCRIPTION_NAME_TOO_LONG)
         String name,
 
         @DecimalMin(value = ValidationConstants.MIN_SUBSCRIPTION_PRICE, inclusive = true,
                 message = MessageConstants.VALIDATION_PRICE_POSITIVE)
         @Digits(integer = DbConstants.DECIMAL_PRECISION - DbConstants.DECIMAL_SCALE,
-                fraction = DbConstants.DECIMAL_SCALE)
+                fraction = DbConstants.DECIMAL_SCALE, message = MessageConstants.VALIDATION_DECIMAL_FORMAT)
         BigDecimal price,
 
-        @Size(min = DbConstants.CURRENCY_CODE_LENGTH, max = DbConstants.CURRENCY_CODE_LENGTH)
+        @Size(min = DbConstants.CURRENCY_CODE_LENGTH, max = DbConstants.CURRENCY_CODE_LENGTH,
+                message = MessageConstants.VALIDATION_CURRENCY_FORMAT)
         @Pattern(regexp = ValidationConstants.CURRENCY_REGEX,
                 message = MessageConstants.VALIDATION_CURRENCY_FORMAT)
         String currency,

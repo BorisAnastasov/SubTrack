@@ -3,7 +3,7 @@ package com.subtrack.service.impl;
 import com.subtrack.constant.DbConstants;
 import com.subtrack.constant.MessageConstants;
 import com.subtrack.dto.enums.SubscriptionSortBy;
-import com.subtrack.dto.enums.SortDirection;
+import com.subtrack.dto.enums.DirectionSortBy;
 import com.subtrack.dto.request.CreateSubscriptionRequest;
 import com.subtrack.dto.request.SubscriptionFilterRequest;
 import com.subtrack.dto.request.UpdateSubscriptionRequest;
@@ -12,8 +12,9 @@ import com.subtrack.dto.response.CurrencyTotalResponse;
 import com.subtrack.dto.response.SubscriptionResponse;
 import com.subtrack.dto.response.SubscriptionSummaryResponse;
 import com.subtrack.dto.response.SubscriptionStatusChangeResponse;
-import com.subtrack.exception.SubscriptionNotFoundException;
-import com.subtrack.exception.UserNotFoundException;
+import com.subtrack.exception.sub.SubscriptionNotFoundException;
+import com.subtrack.exception.category.CategoryNotFoundException;
+import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.service.ExchangeRateService;
 import com.subtrack.entity.Category;
 import com.subtrack.entity.Subscription;
@@ -56,10 +57,10 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     @Transactional(readOnly = true)
     public List<SubscriptionResponse> searchSubscriptions(SubscriptionFilterRequest request) {
         if (request.fromDate() != null && request.toDate() != null && request.fromDate().isAfter(request.toDate())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fromDate must not be after toDate");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MessageConstants.ERROR_DATE_RANGE_INVALID);
         }
 
-        Comparator<Subscription> comparator = subscriptionComparator(request.subscriptionSortBy(), request.sortDirection());
+        Comparator<Subscription> comparator = subscriptionComparator(request.subscriptionSortBy(), request.directionSortBy());
         String normalizedSearchTerm = request.searchTerm() == null ? null : request.searchTerm().trim().toLowerCase(Locale.ROOT);
 
         return subscriptionRepository.findByUserId(request.userId()).stream()
@@ -79,7 +80,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     @Transactional(readOnly = true)
     public List<SubscriptionResponse> getUpcomingSubscriptions(Long userId, int days) {
         if (days != 7 && days != 30 && days != 90) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Days must be 7, 30, or 90.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, MessageConstants.ERROR_SUBSCRIPTION_UPCOMING_DAYS_INVALID);
         }
         SubscriptionFilterRequest request = new SubscriptionFilterRequest(userId, days);
 
@@ -255,11 +257,10 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     private Category getCategory(Long userId, Long categoryId) {
         Category category = categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                .orElseThrow(() -> new CategoryNotFoundException(
                         MessageConstants.ERROR_CATEGORY_NOT_FOUND + categoryId));
         if (category.getUser() != null && !category.getUser().getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    MessageConstants.ERROR_CATEGORY_NOT_FOUND + categoryId);
+            throw new CategoryNotFoundException(MessageConstants.ERROR_CATEGORY_NOT_FOUND + categoryId);
         }
         return category;
     }
@@ -310,7 +311,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         );
     }
 
-    private Comparator<Subscription> subscriptionComparator(SubscriptionSortBy subscriptionSortBy, SortDirection sortDirection) {
+    private Comparator<Subscription> subscriptionComparator(SubscriptionSortBy subscriptionSortBy, DirectionSortBy directionSortBy) {
         subscriptionSortBy = (subscriptionSortBy == null) ? SubscriptionSortBy.NEXT_DATE : subscriptionSortBy;
         Comparator<Subscription> comparator = switch (subscriptionSortBy) {
             case NAME -> Comparator.comparing(Subscription::getName, String.CASE_INSENSITIVE_ORDER);
@@ -322,8 +323,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             case BILLING_CYCLE -> Comparator.comparing(Subscription::getBillingCycle);
             case NEXT_DATE -> Comparator.comparing(Subscription::getNextBillingDate);
         };
-        sortDirection = (sortDirection == null) ? SortDirection.ASCENDING : sortDirection;
-        if (sortDirection == SortDirection.DESCENDING) {
+        directionSortBy = (directionSortBy == null) ? DirectionSortBy.ASCENDING : directionSortBy;
+        if (directionSortBy == DirectionSortBy.DESCENDING) {
             return comparator.reversed();
         }
         return comparator;

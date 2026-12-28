@@ -2,7 +2,7 @@ package com.subtrack.dto.request;
 
 import com.subtrack.constant.MessageConstants;
 import com.subtrack.dto.enums.SubscriptionSortBy;
-import com.subtrack.dto.enums.SortDirection;
+import com.subtrack.dto.enums.DirectionSortBy;
 import com.subtrack.entity.enums.BillingCycle;
 import com.subtrack.entity.enums.SubscriptionStatus;
 import jakarta.validation.constraints.Size;
@@ -23,7 +23,7 @@ public record SubscriptionFilterRequest(
         LocalDate fromDate,
         LocalDate toDate,
         SubscriptionSortBy subscriptionSortBy,
-        SortDirection sortDirection) {
+        DirectionSortBy directionSortBy) {
 
         public SubscriptionFilterRequest(Long userId, int days) {
                 this(userId, null, null, null, null,

@@ -18,18 +18,20 @@ public record CreateSubscriptionRequest(
         Long categoryId,
 
         @NotBlank(message = MessageConstants.VALIDATION_NAME_REQUIRED)
-        @Size(max = DbConstants.SUBSCRIPTION_NAME_MAX_LENGTH)
+        @Size(max = DbConstants.SUBSCRIPTION_NAME_MAX_LENGTH,
+                message = MessageConstants.VALIDATION_SUBSCRIPTION_NAME_TOO_LONG)
         String name,
 
         @NotNull(message = MessageConstants.VALIDATION_PRICE_REQUIRED)
         @DecimalMin(value = ValidationConstants.MIN_SUBSCRIPTION_PRICE, inclusive = true,
                 message = MessageConstants.VALIDATION_PRICE_POSITIVE)
         @Digits(integer = DbConstants.DECIMAL_PRECISION - DbConstants.DECIMAL_SCALE,
-                fraction = DbConstants.DECIMAL_SCALE)
+                fraction = DbConstants.DECIMAL_SCALE, message = MessageConstants.VALIDATION_DECIMAL_FORMAT)
         BigDecimal price,
 
         @NotBlank(message = MessageConstants.VALIDATION_CURRENCY_REQUIRED)
-        @Size(min = DbConstants.CURRENCY_CODE_LENGTH, max = DbConstants.CURRENCY_CODE_LENGTH)
+        @Size(min = DbConstants.CURRENCY_CODE_LENGTH, max = DbConstants.CURRENCY_CODE_LENGTH,
+                message = MessageConstants.VALIDATION_CURRENCY_FORMAT)
         @Pattern(regexp = ValidationConstants.CURRENCY_REGEX,
                 message = MessageConstants.VALIDATION_CURRENCY_FORMAT)
         String currency,

@@ -15,6 +15,7 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
     List<Subscription> findByUserId(Long userId);
 
     List<Subscription> findByUserIdAndStatus(Long userId, SubscriptionStatus status);
+    void deleteByUserId(Long userId);
 
     @EntityGraph(attributePaths = "user")
     List<Subscription> findByStatusAndNextBillingDateBetween(

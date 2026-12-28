@@ -6,7 +6,7 @@ import com.subtrack.entity.enums.SubscriptionStatus;
 import com.subtrack.repository.SubscriptionReminderRepository;
 import com.subtrack.repository.SubscriptionRepository;
 import com.subtrack.service.EmailService;
-import com.subtrack.service.RenewalReminderEmailItem;
+import com.subtrack.dto.response.RenewalReminderEmailItem;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
