@@ -6,15 +6,15 @@ import com.subtrack.dto.response.CategoryOptionResponse;
 import com.subtrack.entity.Category;
 import com.subtrack.entity.Subscription;
 import com.subtrack.entity.User;
+import com.subtrack.exception.category.CategoryNotFoundException;
+import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.CategoryRepository;
 import com.subtrack.repository.SubscriptionRepository;
 import com.subtrack.repository.UserRepository;
 import com.subtrack.service.CategoryService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -38,8 +38,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     public CategoryOptionResponse createCategory(Long userId, CategoryRequest request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        MessageConstants.ERROR_USER_NOT_FOUND + userId));
+                .orElseThrow(() -> new UserNotFoundException(MessageConstants.ERROR_USER_NOT_FOUND + userId));
         Category category = new Category();
         category.setUser(user);
         category.setName(request.name().trim());
@@ -70,11 +69,10 @@ public class CategoryServiceImpl implements CategoryService {
 
     private Category getOwnedCategory(Long userId, Long categoryId) {
         Category category = categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                .orElseThrow(() -> new CategoryNotFoundException(
                         MessageConstants.ERROR_CATEGORY_NOT_FOUND + categoryId));
         if (category.getUser() == null || !category.getUser().getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    MessageConstants.ERROR_CATEGORY_NOT_FOUND + categoryId);
+            throw new CategoryNotFoundException(MessageConstants.ERROR_CATEGORY_NOT_FOUND + categoryId);
         }
         return category;
     }

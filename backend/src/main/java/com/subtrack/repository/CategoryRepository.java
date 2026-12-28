@@ -10,4 +10,5 @@ import java.util.List;
 public interface CategoryRepository extends JpaRepository<Category, Long> {
     // Връща както личните категории на потребителя, така и системните (където user е null)
     List<Category> findByUserIdOrUserIsNull(Long userId);
+    void deleteByUserId(Long userId);
 }
