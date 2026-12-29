@@ -32,6 +32,8 @@ import java.util.Locale;
 @Transactional
 public class TaxObligationServiceImpl implements TaxObligationService {
 
+    public static final int DAYS_IN_YEAR = 365;
+    public static final int MONTH_DAYS = 30;
     private final TaxObligationRepository taxObligationRepository;
     private final UserRepository userRepository;
 
@@ -61,7 +63,7 @@ public class TaxObligationServiceImpl implements TaxObligationService {
     @Override
     @Transactional(readOnly = true)
     public List<TaxObligationResponse> getUpcomingTaxObligations(Long userId, int days) {
-        if (days < 1 || days > 365) {
+        if (days < 1 || days > DAYS_IN_YEAR) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, MessageConstants.ERROR_UPCOMING_DAYS_RANGE_INVALID);
         }
@@ -72,46 +74,28 @@ public class TaxObligationServiceImpl implements TaxObligationService {
     @Transactional(readOnly = true)
     public TaxObligationSummaryResponse getSummary(Long userId) {
         LocalDate today = LocalDate.now();
-        LocalDate endOfWindow = today.plusDays(30);
-        int paidCount = 0;
-        int overdueCount = 0;
-        int dueInNext30DaysCount = 0;
-        BigDecimal totalAmount = BigDecimal.ZERO;
-        BigDecimal paidAmount = BigDecimal.ZERO;
-        BigDecimal unpaidAmount = BigDecimal.ZERO;
-        BigDecimal overdueAmount = BigDecimal.ZERO;
-        BigDecimal dueInNext30DaysAmount = BigDecimal.ZERO;
-
+        LocalDate endOfWindow = today.plusDays(MONTH_DAYS);
         List<TaxObligation> obligations = taxObligationRepository.findByUserId(userId);
-        for (TaxObligation obligation : obligations) {
-            BigDecimal amount = obligation.getAmount();
-            totalAmount = totalAmount.add(amount);
-            if (obligation.isPaid()) {
-                paidCount++;
-                paidAmount = paidAmount.add(amount);
-            } else {
-                unpaidAmount = unpaidAmount.add(amount);
-                if (obligation.getDueDate().isBefore(today)) {
-                    overdueCount++;
-                    overdueAmount = overdueAmount.add(amount);
-                } else if (!obligation.getDueDate().isAfter(endOfWindow)) {
-                    dueInNext30DaysCount++;
-                    dueInNext30DaysAmount = dueInNext30DaysAmount.add(amount);
-                }
-            }
-        }
-
+        List<TaxObligation> paid = obligations.stream()
+                .filter(TaxObligation::isPaid).toList();
+        List<TaxObligation> unpaid = obligations.stream()
+                .filter(obligation -> !obligation.isPaid()).toList();
+        List<TaxObligation> overdue = unpaid.stream()
+                .filter(obligation -> obligation.getDueDate().isBefore(today)).toList();
+        List<TaxObligation> dueSoon = unpaid.stream()
+                .filter(obligation -> !obligation.getDueDate().isBefore(today))
+                .filter(obligation -> !obligation.getDueDate().isAfter(endOfWindow)).toList();
         return new TaxObligationSummaryResponse(
                 obligations.size(),
-                paidCount,
-                obligations.size() - paidCount,
-                overdueCount,
-                dueInNext30DaysCount,
-                totalAmount,
-                paidAmount,
-                unpaidAmount,
-                overdueAmount,
-                dueInNext30DaysAmount);
+                paid.size(),
+                unpaid.size(),
+                overdue.size(),
+                dueSoon.size(),
+                sumAmounts(obligations),
+                sumAmounts(paid),
+                sumAmounts(unpaid),
+                sumAmounts(overdue),
+                sumAmounts(dueSoon));
     }
 
     @Override
@@ -193,6 +177,12 @@ public class TaxObligationServiceImpl implements TaxObligationService {
                 obligation.getDueDate(),
                 obligation.isPaid(),
                 obligation.getReminderDaysBefore());
+    }
+
+    private BigDecimal sumAmounts(List<TaxObligation> obligations) {
+        return obligations.stream()
+                .map(TaxObligation::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private Comparator<TaxObligation> obligationComparator(

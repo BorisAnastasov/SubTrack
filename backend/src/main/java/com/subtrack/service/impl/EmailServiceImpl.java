@@ -111,38 +111,25 @@ public class EmailServiceImpl implements EmailService {
         }
     }
 
-    private String emailTemplate(
-            String title,
-            String heading,
-            String message,
-            String buttonText,
-            String buttonUrl,
-            String footer) {
+    private String emailTemplate(String title, String heading, String message,
+                                 String buttonText, String buttonUrl, String footer) {
         return """
-                <!DOCTYPE html>
-                <html lang="en">
-                  <body style="margin:0;padding:32px 12px;background:#f4f7f6;font-family:Arial,sans-serif;color:#1d2925;">
-                    <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e3e9e6;">
-                      <tr>
-                        <td style="padding:28px 36px;background:#173f35;">
-                          <div style="color:#ffffff;font-size:22px;font-weight:700;">subtrack</div>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td style="padding:36px;">
-                          <div style="font-size:12px;color:#6d8179;letter-spacing:1.5px;text-transform:uppercase;">SUBTRACK</div>
-                          <h1 style="margin:10px 0 14px;font-size:26px;line-height:34px;color:#173f35;">%s</h1>
-                          <p style="margin:0 0 26px;font-size:16px;line-height:24px;color:#4a5d56;">%s</p>
-                          <a href="%s" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#2f6e5d;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;">%s</a>
-                          <p style="margin:28px 0 0;font-size:13px;line-height:20px;color:#7a8983;">%s</p>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td style="padding:18px 36px;border-top:1px solid #edf1ef;color:#899790;font-size:12px;text-align:center;">%s</td>
-                      </tr>
-                    </table>
-                  </body>
-                </html>
+                <!DOCTYPE html><html lang="en"><body
+                style="margin:0;padding:32px 12px;background:#f4f7f6;font-family:Arial,sans-serif;color:#1d2925;">
+                <table role="presentation" width="100%%" cellspacing="0" cellpadding="0"
+                style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;border:1px solid #e3e9e6;">
+                <tr><td style="padding:28px 36px;background:#173f35;">
+                <div style="color:#fff;font-size:22px;font-weight:700;">subtrack</div></td></tr>
+                <tr><td style="padding:36px;">
+                <div style="font-size:12px;color:#6d8179;letter-spacing:1.5px;text-transform:uppercase;">SUBTRACK</div>
+                <h1 style="margin:10px 0 14px;font-size:26px;line-height:34px;color:#173f35;">%s</h1>
+                <p style="margin:0 0 26px;font-size:16px;line-height:24px;color:#4a5d56;">%s</p>
+                <a href="%s" style="display:inline-block;padding:14px 22px;border-radius:8px;
+                background:#2f6e5d;color:#fff;text-decoration:none;font-size:15px;font-weight:700;">%s</a>
+                <p style="margin:28px 0 0;font-size:13px;line-height:20px;color:#7a8983;">%s</p></td></tr>
+                <tr><td style="padding:18px 36px;border-top:1px solid #edf1ef;
+                color:#899790;font-size:12px;text-align:center;">%s</td></tr>
+                </table></body></html>
                 """.formatted(title, heading, buttonUrl, buttonText, message, footer);
     }
 

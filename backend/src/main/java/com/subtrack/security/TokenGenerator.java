@@ -15,6 +15,7 @@ public class TokenGenerator {
     private static final int DEFAULT_TOKEN_BYTES = 32;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Base64.Encoder BASE64_URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
+    public static final int MIN_BYTE_COUNT = 16;
 
     public String generateSafeToken() {
         byte[] token = new byte[DEFAULT_TOKEN_BYTES];
@@ -23,7 +24,7 @@ public class TokenGenerator {
     }
 
     public String generateSafeToken(int byteCount) {
-        if (byteCount < 16) {
+        if (byteCount < MIN_BYTE_COUNT) {
             throw new IllegalArgumentException("Token byte length must be at least 16");
         }
 

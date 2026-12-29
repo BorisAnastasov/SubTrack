@@ -12,8 +12,12 @@ import java.util.Optional;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
     Optional<User> findByEmail(String email);
+
     boolean existsByEmail(String email);
+
     boolean existsByEmailIgnoreCase(String email);
+
     Page<User> findByEmailContainingIgnoreCase(String email, Pageable pageable);
+
     long countByRolesName(String roleName);
 }

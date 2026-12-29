@@ -37,6 +37,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    public static final long MAX_AGE = 3600L;
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final CustomUserDetailsService userDetailsService;
     private final ObjectMapper objectMapper;
@@ -46,6 +47,7 @@ public class SecurityConfig {
             HttpSecurity http,
             CorsConfigurationSource corsConfigurationSource
     ) throws Exception {
+        configureExceptionHandling(http);
         http
                 .csrf(AbstractHttpConfigurer::disable)
 
@@ -60,27 +62,19 @@ public class SecurityConfig {
 
                 .authenticationProvider(authenticationProvider())
 
-                .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint((request, response, exception) ->
-                                writeSecurityError(
-                                        request,
-                                        response,
-                                        HttpStatus.UNAUTHORIZED,
-                                        "UNAUTHORIZED",
-                                        "Authentication is required"
-                                ))
-                        .accessDeniedHandler((request, response, exception) ->
-                                writeSecurityError(
-                                        request,
-                                        response,
-                                        HttpStatus.FORBIDDEN,
-                                        "FORBIDDEN",
-                                        "You do not have permission to access this resource"
-                                )))
-
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private void configureExceptionHandling(HttpSecurity http) throws Exception {
+        http.exceptionHandling(exceptions -> exceptions
+                .authenticationEntryPoint((request, response, exception) ->
+                        writeSecurityError(request, response, HttpStatus.UNAUTHORIZED,
+                                "UNAUTHORIZED", "Authentication is required"))
+                .accessDeniedHandler((request, response, exception) ->
+                        writeSecurityError(request, response, HttpStatus.FORBIDDEN,
+                                "FORBIDDEN", "You do not have permission to access this resource")));
     }
 
     @Bean
@@ -95,7 +89,7 @@ public class SecurityConfig {
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
         configuration.setAllowCredentials(true);
-        configuration.setMaxAge(3600L);
+        configuration.setMaxAge(MAX_AGE);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

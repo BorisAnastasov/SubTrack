@@ -37,6 +37,8 @@ import java.util.List;
 @PreAuthorize("hasRole('USER') and !hasRole('ADMIN')")
 public class TaxObligationController {
 
+    public static final int MAX_DAYS = 365;
+    public static final int MIN_DAYS = 1;
     private final TaxObligationService taxObligationService;
 
     @PostMapping(ApiConstants.TAX_OBLIGATIONS_QUERY)
@@ -57,7 +59,7 @@ public class TaxObligationController {
     @GetMapping(ApiConstants.TAX_OBLIGATIONS_UPCOMING)
     public ResponseEntity<List<TaxObligationResponse>> getUpcomingTaxObligations(
             @AuthenticationPrincipal CustomUserDetails user,
-            @Min(1) @Max(365) @RequestParam(defaultValue = "30") int days) {
+            @Min(MIN_DAYS) @Max(MAX_DAYS) @RequestParam(defaultValue = "30") int days) {
         return ResponseEntity.ok(taxObligationService.getUpcomingTaxObligations(user.getId(), days));
     }
 

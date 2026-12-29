@@ -10,7 +10,6 @@ import com.subtrack.constant.ValidationConstants;
 
 import java.time.LocalDate;
 
-
 public record SubscriptionFilterRequest(
         Long userId,
 
@@ -25,8 +24,8 @@ public record SubscriptionFilterRequest(
         SubscriptionSortBy subscriptionSortBy,
         DirectionSortBy directionSortBy) {
 
-        public SubscriptionFilterRequest(Long userId, int days) {
-                this(userId, null, null, null, null,
-                        LocalDate.now(), LocalDate.now().plusDays(days), null, null);
-        }
+    public SubscriptionFilterRequest(Long userId, int days) {
+        this(userId, null, null, null, null,
+                LocalDate.now(), LocalDate.now().plusDays(days), null, null);
+    }
 }

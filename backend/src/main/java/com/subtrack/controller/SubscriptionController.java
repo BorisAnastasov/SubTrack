@@ -69,7 +69,8 @@ public class SubscriptionController {
     @GetMapping(ApiConstants.SUBSCRIPTIONS_UPCOMING)
     public ResponseEntity<List<SubscriptionResponse>> getUpcomingSubscriptions(
             @AuthenticationPrincipal CustomUserDetails user,
-            @Valid @Min(ValidationConstants.UPCOMING_SUBSCRIPTIONS_DAYS_MIN) @Max(ValidationConstants.UPCOMING_SUBSCRIPTIONS_DAYS_MAX)
+            @Valid @Min(ValidationConstants.UPCOMING_SUBSCRIPTIONS_DAYS_MIN)
+            @Max(ValidationConstants.UPCOMING_SUBSCRIPTIONS_DAYS_MAX)
             @RequestParam(defaultValue = "30") int days) {
         return ResponseEntity.ok(subscriptionService.getUpcomingSubscriptions(
                 user.getId(), days));

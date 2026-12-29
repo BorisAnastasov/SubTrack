@@ -61,7 +61,8 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     @Override
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
-        PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(tokenGenerator.hashToken(request.token()))
+        PasswordResetToken resetToken = passwordResetTokenRepository
+                .findByTokenHash(tokenGenerator.hashToken(request.token()))
                 .orElseThrow(() -> new AuthException(
                         HttpStatus.BAD_REQUEST,
                         ERROR_RESET_PASSWORD_TOKEN_INVALID));

@@ -8,9 +8,14 @@ import com.subtrack.dto.response.AuthResponse;
 
 public interface AuthService {
     void register(RegisterRequest request);
+
     void verifyEmail(String token);
+
     void resendVerificationEmail(ResendVerificationRequest request);
+
     AuthResponse login(LoginRequest request);
+
     AuthResponse refreshToken(RefreshTokenRequest request);
+
     void logout(Long userId);
 }

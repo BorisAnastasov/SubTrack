@@ -42,6 +42,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
+    public static final int HOURS_IN_DAY = 24;
     private final UserRepository userRepository;
     private final EmailVerificationTokenRepository verificationTokenRepository;
     private final RoleRepository roleRepository;
@@ -78,7 +79,8 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void verifyEmail(String token) {
-        EmailVerificationToken verificationToken = verificationTokenRepository.findByTokenHash(tokenGenerator.hashToken(token))
+        EmailVerificationToken verificationToken = verificationTokenRepository
+                .findByTokenHash(tokenGenerator.hashToken(token))
                 .orElseThrow(() -> new AuthException(
                         HttpStatus.BAD_REQUEST,
                         MessageConstants.ERROR_VERIFICATION_TOKEN_INVALID));
@@ -121,7 +123,7 @@ public class AuthServiceImpl implements AuthService {
         EmailVerificationToken verificationToken = new EmailVerificationToken();
         verificationToken.setTokenHash(tokenGenerator.hashToken(token));
         verificationToken.setUser(user);
-        verificationToken.setExpiresAt(LocalDateTime.now().plusHours(24));
+        verificationToken.setExpiresAt(LocalDateTime.now().plusHours(HOURS_IN_DAY));
         verificationTokenRepository.save(verificationToken);
 
         emailService.sendVerificationEmail(user.getEmail(), token);
@@ -181,8 +183,6 @@ public class AuthServiceImpl implements AuthService {
                         HttpStatus.UNAUTHORIZED,
                         MessageConstants.ERROR_REFRESH_TOKEN_NOT_FOUND));
     }
-
-
 
     @Override
     @Transactional

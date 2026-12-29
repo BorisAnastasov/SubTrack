@@ -13,7 +13,6 @@ import java.util.List;
 public interface SubscriptionService {
     List<SubscriptionResponse> searchSubscriptions(SubscriptionFilterRequest request);
 
-
     List<SubscriptionResponse> getUpcomingSubscriptions(Long userId, int days);
 
     SubscriptionSummaryResponse getSummary(Long userId);

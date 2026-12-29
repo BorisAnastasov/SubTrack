@@ -18,6 +18,7 @@ import java.util.function.Function;
 @Service
 public class JwtService {
 
+    public static final int MILLIS_IN_SECOND = 1000;
     @Value("${jwt.secret}")
     private String secretKey;
 
@@ -80,7 +81,7 @@ public class JwtService {
     public ResponseCookie generateRefreshCookie(String token) {
         return ResponseCookie.from(REFRESH_COOKIE_NAME, token)
                 .path("/api/auth")
-                .maxAge(jwtRefreshExpiration / 1000)
+                .maxAge(jwtRefreshExpiration / MILLIS_IN_SECOND)
                 .httpOnly(true)
                 .secure(jwtCookieSecure)
                 .sameSite("Lax")

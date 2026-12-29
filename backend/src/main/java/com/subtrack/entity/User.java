@@ -36,6 +36,7 @@ import java.util.Set;
 @AllArgsConstructor
 public class User {
 
+    public static final int DEFAULT_DAYS_REMINDER = 3;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -77,7 +78,7 @@ public class User {
     @Min(ValidationConstants.REMINDER_DAYS_BEFORE_MIN)
     @Max(ValidationConstants.REMINDER_DAYS_BEFORE_MAX)
     @Column(name = "reminder_days_before", nullable = false, columnDefinition = "integer default 3")
-    private int reminderDaysBefore = 3;
+    private int reminderDaysBefore = DEFAULT_DAYS_REMINDER;
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(

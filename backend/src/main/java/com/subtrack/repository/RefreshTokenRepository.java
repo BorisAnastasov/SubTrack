@@ -9,6 +9,8 @@ import java.util.Optional;
 @Repository
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, String> {
     Optional<RefreshToken> findByTokenHash(String tokenHash);
+
     Optional<RefreshToken> findByUserId(Long userId);
+
     void deleteByUserId(Long userId);
 }

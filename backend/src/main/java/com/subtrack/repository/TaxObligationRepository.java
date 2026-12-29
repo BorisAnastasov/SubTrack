@@ -10,6 +10,7 @@ import java.util.Optional;
 @Repository
 public interface TaxObligationRepository extends JpaRepository<TaxObligation, Long> {
     List<TaxObligation> findByUserId(Long userId);
+
     void deleteByUserId(Long userId);
 
     Optional<TaxObligation> findByIdAndUserId(Long id, Long userId);

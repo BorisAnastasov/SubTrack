@@ -14,6 +14,7 @@ import java.util.List;
 @AllArgsConstructor
 public class AuthResponse {
 
+    public static final int REMINDER_DAYS_BEFORE = 3;
     private String accessToken;
 
     @JsonIgnore
@@ -43,7 +44,7 @@ public class AuthResponse {
         this.preferredCurrency = preferredCurrency;
         this.nightThemeEnabled = nightThemeEnabled;
         this.emailReminderEnabled = false;
-        this.reminderDaysBefore = 3;
+        this.reminderDaysBefore = REMINDER_DAYS_BEFORE;
         this.roles = roles;
     }
 

@@ -2,30 +2,30 @@ package com.subtrack.service.impl;
 
 import com.subtrack.constant.DbConstants;
 import com.subtrack.constant.MessageConstants;
-import com.subtrack.dto.enums.SubscriptionSortBy;
 import com.subtrack.dto.enums.DirectionSortBy;
+import com.subtrack.dto.enums.SubscriptionSortBy;
 import com.subtrack.dto.request.CreateSubscriptionRequest;
 import com.subtrack.dto.request.SubscriptionFilterRequest;
 import com.subtrack.dto.request.UpdateSubscriptionRequest;
 import com.subtrack.dto.response.CategorySpendingResponse;
 import com.subtrack.dto.response.CurrencyTotalResponse;
 import com.subtrack.dto.response.SubscriptionResponse;
-import com.subtrack.dto.response.SubscriptionSummaryResponse;
 import com.subtrack.dto.response.SubscriptionStatusChangeResponse;
-import com.subtrack.exception.sub.SubscriptionNotFoundException;
-import com.subtrack.exception.category.CategoryNotFoundException;
-import com.subtrack.exception.user.UserNotFoundException;
-import com.subtrack.service.ExchangeRateService;
+import com.subtrack.dto.response.SubscriptionSummaryResponse;
 import com.subtrack.entity.Category;
 import com.subtrack.entity.Subscription;
 import com.subtrack.entity.SubscriptionStatusChange;
 import com.subtrack.entity.User;
 import com.subtrack.entity.enums.BillingCycle;
 import com.subtrack.entity.enums.SubscriptionStatus;
+import com.subtrack.exception.category.CategoryNotFoundException;
+import com.subtrack.exception.sub.SubscriptionNotFoundException;
+import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.CategoryRepository;
 import com.subtrack.repository.SubscriptionRepository;
 import com.subtrack.repository.SubscriptionStatusChangeRepository;
 import com.subtrack.repository.UserRepository;
+import com.subtrack.service.ExchangeRateService;
 import com.subtrack.service.SubscriptionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -33,20 +33,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.time.LocalDate;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class SubscriptionServiceImpl implements SubscriptionService {
 
+    public static final int WEEK_DAYS = 7;
+    public static final int MONTH_DAYS = 30;
+    public static final int THREE_MONTHS_DAYS = 90;
+    public static final int WEEKS_IN_YEAR = 52;
+    public static final int MONTHS_IN_YEAR = 12;
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionStatusChangeRepository statusChangeRepository;
     private final UserRepository userRepository;
@@ -60,16 +65,21 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MessageConstants.ERROR_DATE_RANGE_INVALID);
         }
 
-        Comparator<Subscription> comparator = subscriptionComparator(request.subscriptionSortBy(), request.directionSortBy());
-        String normalizedSearchTerm = request.searchTerm() == null ? null : request.searchTerm().trim().toLowerCase(Locale.ROOT);
+        Comparator<Subscription> comparator = subscriptionComparator(request.subscriptionSortBy(),
+                request.directionSortBy());
+        String normalizedSearchTerm = request.searchTerm() == null ? null : 
+                request.searchTerm().trim().toLowerCase(Locale.ROOT);
 
         return subscriptionRepository.findByUserId(request.userId()).stream()
                 .filter(item -> request.status() == null || item.getStatus() == request.status())
                 .filter(item -> request.categoryId() == null
                         || (item.getCategory() != null && item.getCategory().getId().equals(request.categoryId())))
-                .filter(item -> request.billingCycle() == null || item.getBillingCycle() == request.billingCycle())
-                .filter(item -> request.fromDate() == null || !item.getNextBillingDate().isBefore(request.fromDate()))
-                .filter(item -> request.toDate() == null || !item.getNextBillingDate().isAfter(request.toDate()))
+                .filter(item -> 
+                        request.billingCycle() == null || item.getBillingCycle() == request.billingCycle())
+                .filter(item -> 
+                        request.fromDate() == null || !item.getNextBillingDate().isBefore(request.fromDate()))
+                .filter(item -> 
+                        request.toDate() == null || !item.getNextBillingDate().isAfter(request.toDate()))
                 .filter(item -> matchesQuery(item, normalizedSearchTerm))
                 .sorted(comparator)
                 .map(this::toResponse)
@@ -79,7 +89,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     @Override
     @Transactional(readOnly = true)
     public List<SubscriptionResponse> getUpcomingSubscriptions(Long userId, int days) {
-        if (days != 7 && days != 30 && days != 90) {
+        if (days != WEEK_DAYS && days != MONTH_DAYS && days != THREE_MONTHS_DAYS) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, MessageConstants.ERROR_SUBSCRIPTION_UPCOMING_DAYS_INVALID);
         }
@@ -103,47 +113,16 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         Map<String, BigDecimal> annualTotals = new LinkedHashMap<>();
         Map<CategoryCurrencyKey, BigDecimal> categoryTotals = new LinkedHashMap<>();
         Map<CategoryCurrencyKey, BigDecimal> categoryAnnualTotals = new LinkedHashMap<>();
-
         for (Subscription subscription : subscriptionRepository.findByUserIdAndStatus(
                 userId, SubscriptionStatus.ACTIVE)) {
-            BigDecimal monthlyAmount = monthlyAmount(subscription);
-            BigDecimal annualAmount = annualAmount(subscription);
-            String currency = subscription.getCurrency();
-            if (normalizedDisplayCurrency != null) {
-                monthlyAmount = exchangeRateService.convert(
-                        monthlyAmount, currency, normalizedDisplayCurrency).convertedAmount();
-                annualAmount = exchangeRateService.convert(
-                        annualAmount, currency, normalizedDisplayCurrency).convertedAmount();
-                currency = normalizedDisplayCurrency;
-            }
-            monthlyTotals.merge(currency, monthlyAmount, BigDecimal::add);
-            annualTotals.merge(currency, annualAmount, BigDecimal::add);
-
-            Category category = subscription.getCategory();
-            CategoryCurrencyKey key = new CategoryCurrencyKey(
-                    category == null ? null : category.getId(),
-                    category == null ? "Uncategorized" : category.getName(),
-                    category == null ? null : category.getColor(),
-                    currency);
-            categoryTotals.merge(key, monthlyAmount, BigDecimal::add);
-            categoryAnnualTotals.merge(key, annualAmount, BigDecimal::add);
+            addSummaryTotals(subscription, normalizedDisplayCurrency,
+                    monthlyTotals, annualTotals, categoryTotals, categoryAnnualTotals);
         }
-
-        List<CategorySpendingResponse> categorySpending = categoryTotals.entrySet().stream()
-                .map(entry -> new CategorySpendingResponse(
-                        entry.getKey().categoryId(),
-                        entry.getKey().categoryName(),
-                        entry.getKey().categoryColor(),
-                        entry.getKey().currency(),
-                        entry.getValue(),
-                        categoryAnnualTotals.get(entry.getKey())))
-                .toList();
-
         return new SubscriptionSummaryResponse(
                 normalizedDisplayCurrency,
                 toCurrencyTotals(monthlyTotals),
                 toCurrencyTotals(annualTotals),
-                categorySpending);
+                toCategorySpending(categoryTotals, categoryAnnualTotals));
     }
 
     @Override
@@ -187,37 +166,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     public SubscriptionResponse editSubscription(
             Long userId, Long subscriptionId, UpdateSubscriptionRequest request) {
         Subscription subscription = getOwnedSubscription(userId, subscriptionId);
-        subscription.setCategory(
-                request.categoryId() == null ? null : getCategory(userId, request.categoryId()));
-        if (request.name() != null) {
-            subscription.setName(request.name());
-        }
-        if (request.price() != null) {
-            subscription.setPrice(request.price());
-        }
-        if (request.currency() != null) {
-            subscription.setCurrency(request.currency());
-        }
-        if (request.billingCycle() != null) {
-            subscription.setBillingCycle(request.billingCycle());
-        }
-        if (request.startDate() != null) {
-            subscription.setStartDate(request.startDate());
-        }
-        if (request.nextBillingDate() != null) {
-            subscription.setNextBillingDate(request.nextBillingDate());
-        }
-        if (request.paymentMethod() != null) {
-            subscription.setPaymentMethod(request.paymentMethod().isBlank() ? null : request.paymentMethod());
-        }
-        if (request.notes() != null) {
-            subscription.setNotes(request.notes().isBlank() ? null : request.notes());
-        }
-        if (request.status() != null && subscription.getStatus() != request.status()) {
-            SubscriptionStatus previousStatus = subscription.getStatus();
-            subscription.setStatus(request.status());
-            recordStatusChange(subscription, previousStatus, request.status());
-        }
+        applyUpdate(subscription, userId, request);
         return toResponse(subscriptionRepository.save(subscription));
     }
 
@@ -253,6 +202,55 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         subscription.setNextBillingDate(nextBillingDate);
         subscription.setPaymentMethod(paymentMethod);
         subscription.setNotes(notes);
+    }
+
+    private void applyUpdate(
+            Subscription subscription, Long userId, UpdateSubscriptionRequest request) {
+        subscription.setCategory(
+                request.categoryId() == null ? null : getCategory(userId, request.categoryId()));
+        applyDetails(subscription, request);
+        applyStatusChange(subscription, request.status());
+    }
+
+    private void applyDetails(
+            Subscription subscription, UpdateSubscriptionRequest request) {
+        if (request.name() != null) {
+            subscription.setName(request.name());
+        }
+        if (request.price() != null) {
+            subscription.setPrice(request.price());
+        }
+        if (request.currency() != null) {
+            subscription.setCurrency(request.currency());
+        }
+        if (request.billingCycle() != null) {
+            subscription.setBillingCycle(request.billingCycle());
+        }
+        if (request.startDate() != null) {
+            subscription.setStartDate(request.startDate());
+        }
+        if (request.nextBillingDate() != null) {
+            subscription.setNextBillingDate(request.nextBillingDate());
+        }
+        if (request.paymentMethod() != null) {
+            subscription.setPaymentMethod(blankToNull(request.paymentMethod()));
+        }
+        if (request.notes() != null) {
+            subscription.setNotes(blankToNull(request.notes()));
+        }
+    }
+
+    private void applyStatusChange(
+            Subscription subscription, SubscriptionStatus status) {
+        if (status != null && subscription.getStatus() != status) {
+            SubscriptionStatus previousStatus = subscription.getStatus();
+            subscription.setStatus(status);
+            recordStatusChange(subscription, previousStatus, status);
+        }
+    }
+
+    private String blankToNull(String value) {
+        return value.isBlank() ? null : value;
     }
 
     private Category getCategory(Long userId, Long categoryId) {
@@ -311,7 +309,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         );
     }
 
-    private Comparator<Subscription> subscriptionComparator(SubscriptionSortBy subscriptionSortBy, DirectionSortBy directionSortBy) {
+    private Comparator<Subscription> subscriptionComparator(SubscriptionSortBy subscriptionSortBy,
+                                                            DirectionSortBy directionSortBy) {
         subscriptionSortBy = (subscriptionSortBy == null) ? SubscriptionSortBy.NEXT_DATE : subscriptionSortBy;
         Comparator<Subscription> comparator = switch (subscriptionSortBy) {
             case NAME -> Comparator.comparing(Subscription::getName, String.CASE_INSENSITIVE_ORDER);
@@ -348,19 +347,63 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private BigDecimal monthlyAmount(Subscription subscription) {
         BigDecimal price = subscription.getPrice();
         return switch (subscription.getBillingCycle()) {
-            case WEEKLY -> price.multiply(BigDecimal.valueOf(52))
-                    .divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+            case WEEKLY -> price.multiply(BigDecimal.valueOf(WEEKS_IN_YEAR))
+                    .divide(BigDecimal.valueOf(MONTHS_IN_YEAR), 2, RoundingMode.HALF_UP);
             case MONTHLY -> price;
-            case YEARLY -> price.divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+            case YEARLY -> price.divide(BigDecimal.valueOf(MONTHS_IN_YEAR), 2, RoundingMode.HALF_UP);
         };
     }
 
     private BigDecimal annualAmount(Subscription subscription) {
         return switch (subscription.getBillingCycle()) {
-            case WEEKLY -> subscription.getPrice().multiply(BigDecimal.valueOf(52));
-            case MONTHLY -> subscription.getPrice().multiply(BigDecimal.valueOf(12));
+            case WEEKLY -> subscription.getPrice().multiply(BigDecimal.valueOf(WEEKS_IN_YEAR));
+            case MONTHLY -> subscription.getPrice().multiply(BigDecimal.valueOf(MONTHS_IN_YEAR));
             case YEARLY -> subscription.getPrice();
         };
+    }
+
+    private void addSummaryTotals(
+            Subscription subscription,
+            String displayCurrency,
+            Map<String, BigDecimal> monthlyTotals,
+            Map<String, BigDecimal> annualTotals,
+            Map<CategoryCurrencyKey, BigDecimal> categoryTotals,
+            Map<CategoryCurrencyKey, BigDecimal> categoryAnnualTotals) {
+        BigDecimal monthlyAmount = monthlyAmount(subscription);
+        BigDecimal annualAmount = annualAmount(subscription);
+        String currency = subscription.getCurrency();
+        if (displayCurrency != null) {
+            monthlyAmount = exchangeRateService.convert(
+                    monthlyAmount, currency, displayCurrency).convertedAmount();
+            annualAmount = exchangeRateService.convert(
+                    annualAmount, currency, displayCurrency).convertedAmount();
+            currency = displayCurrency;
+        }
+        monthlyTotals.merge(currency, monthlyAmount, BigDecimal::add);
+        annualTotals.merge(currency, annualAmount, BigDecimal::add);
+
+        Category category = subscription.getCategory();
+        CategoryCurrencyKey key = new CategoryCurrencyKey(
+                category == null ? null : category.getId(),
+                category == null ? "Uncategorized" : category.getName(),
+                category == null ? null : category.getColor(),
+                currency);
+        categoryTotals.merge(key, monthlyAmount, BigDecimal::add);
+        categoryAnnualTotals.merge(key, annualAmount, BigDecimal::add);
+    }
+
+    private List<CategorySpendingResponse> toCategorySpending(
+            Map<CategoryCurrencyKey, BigDecimal> totals,
+            Map<CategoryCurrencyKey, BigDecimal> annualTotals) {
+        return totals.entrySet().stream()
+                .map(entry -> new CategorySpendingResponse(
+                        entry.getKey().categoryId(),
+                        entry.getKey().categoryName(),
+                        entry.getKey().categoryColor(),
+                        entry.getKey().currency(),
+                        entry.getValue(),
+                        annualTotals.get(entry.getKey())))
+                .toList();
     }
 
     private List<CurrencyTotalResponse> toCurrencyTotals(Map<String, BigDecimal> totals) {
