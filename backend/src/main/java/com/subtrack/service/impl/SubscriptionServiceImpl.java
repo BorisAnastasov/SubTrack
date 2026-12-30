@@ -22,6 +22,7 @@ import com.subtrack.exception.category.CategoryNotFoundException;
 import com.subtrack.exception.sub.SubscriptionNotFoundException;
 import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.CategoryRepository;
+import com.subtrack.repository.SubscriptionReminderRepository;
 import com.subtrack.repository.SubscriptionRepository;
 import com.subtrack.repository.SubscriptionStatusChangeRepository;
 import com.subtrack.repository.UserRepository;
@@ -53,6 +54,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     public static final int WEEKS_IN_YEAR = 52;
     public static final int MONTHS_IN_YEAR = 12;
     private final SubscriptionRepository subscriptionRepository;
+    private final SubscriptionReminderRepository reminderRepository;
     private final SubscriptionStatusChangeRepository statusChangeRepository;
     private final UserRepository userRepository;
     private final CategoryRepository categoryRepository;
@@ -168,6 +170,14 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         Subscription subscription = getOwnedSubscription(userId, subscriptionId);
         applyUpdate(subscription, userId, request);
         return toResponse(subscriptionRepository.save(subscription));
+    }
+
+    @Override
+    public void deleteSubscription(Long userId, Long subscriptionId) {
+        Subscription subscription = getOwnedSubscription(userId, subscriptionId);
+        reminderRepository.deleteAllBySubscriptionId(subscriptionId);
+        statusChangeRepository.deleteAllBySubscriptionId(subscriptionId);
+        subscriptionRepository.delete(subscription);
     }
 
     @Override

@@ -264,8 +264,8 @@ class AdminUserServiceImplTest {
 
         adminUserService.deleteUser(5L, 10L);
 
-        verify(reminderRepository).deleteBySubscriptionId(12L);
-        verify(statusChangeRepository).deleteBySubscriptionId(12L);
+        verify(reminderRepository).deleteAllBySubscriptionId(12L);
+        verify(statusChangeRepository).deleteAllBySubscriptionId(12L);
         verify(subscriptionRepository).deleteAll(List.of(subscription));
         verify(userRepository).delete(admin);
     }

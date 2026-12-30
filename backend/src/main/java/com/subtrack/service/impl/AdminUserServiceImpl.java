@@ -115,8 +115,8 @@ public class AdminUserServiceImpl implements AdminUserService {
 
         List<Subscription> subscriptions = subscriptionRepository.findByUserId(userId);
         for (Subscription subscription : subscriptions) {
-            reminderRepository.deleteBySubscriptionId(subscription.getId());
-            statusChangeRepository.deleteBySubscriptionId(subscription.getId());
+            reminderRepository.deleteAllBySubscriptionId(subscription.getId());
+            statusChangeRepository.deleteAllBySubscriptionId(subscription.getId());
         }
         subscriptionRepository.deleteAll(subscriptions);
         taxObligationRepository.deleteByUserId(userId);

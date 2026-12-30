@@ -26,5 +26,7 @@ public interface SubscriptionService {
     SubscriptionResponse editSubscription(
             Long userId, Long subscriptionId, @Valid UpdateSubscriptionRequest subscriptionRequest);
 
+    void deleteSubscription(Long userId, Long subscriptionId);
+
     SubscriptionResponse updateStatus(Long userId, Long subscriptionId, SubscriptionStatus status);
 }

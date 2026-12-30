@@ -88,6 +88,7 @@ export function SubscriptionsPage({ auth }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [deletingCategoryId, setDeletingCategoryId] = useState(null);
+  const [deletingSubscriptionId, setDeletingSubscriptionId] = useState(null);
   const [error, setError] = useState("");
   const [featureError, setFeatureError] = useState("");
   const [formSubscription, setFormSubscription] = useState(null);
@@ -230,6 +231,21 @@ export function SubscriptionsPage({ auth }) {
     }
   }
 
+  async function deleteSubscription(subscription) {
+    if (!window.confirm(`Permanently delete "${subscription.name}"? This cannot be undone.`)) return;
+
+    setError("");
+    setDeletingSubscriptionId(subscription.id);
+    try {
+      await subscriptionRequest(`/${subscription.id}`, auth.accessToken, { method: "DELETE" });
+      setSubscriptions((current) => current.filter((item) => item.id !== subscription.id));
+    } catch (requestError) {
+      setError(requestError.message || "Could not delete this subscription.");
+    } finally {
+      setDeletingSubscriptionId(null);
+    }
+  }
+
   async function createCategory(payload) {
     setBusy(true);
     try {
@@ -348,14 +364,16 @@ export function SubscriptionsPage({ auth }) {
               <strong className="font-display text-[23px] tracking-[-0.8px] text-secondary" key={total.currency}>{formatCurrency(Number(total.amount), total.currency)}</strong>) : <strong className="font-display text-[23px] tracking-[-0.8px] text-secondary">{formatCurrency(0, summaryCurrency || "USD")}</strong>}
             <small className="text-[11px] text-muted">Estimated yearly spend</small>
           </article>
-          <article className="flex min-h-[130px] flex-col gap-[11px] rounded-[9px] border border-border bg-surface p-5 max-[620px]:col-span-2 max-[620px]:min-h-[105px] max-[620px]:p-4">
+          <article className="flex h-[130px] min-h-0 flex-col overflow-hidden rounded-[9px] border border-border bg-surface p-5 max-[620px]:col-span-2 max-[620px]:h-[105px] max-[620px]:p-4">
             <span className="text-[9px] font-bold tracking-[1px] text-muted">MONTHLY BY CATEGORY</span>
-            {summary?.spendingByCategory?.length ? summary.spendingByCategory.map((category) => (
-              <div className="flex items-center justify-between gap-2.5 text-[11px]" key={`${category.categoryId || "none"}-${category.currency}`}>
-                <b>{category.categoryName}</b>
-                <strong className="whitespace-nowrap">{formatCurrency(Number(category.monthlyCost), category.currency)}</strong>
-              </div>
-            )) : <small className="text-[11px] text-muted">No active subscription spend yet</small>}
+            <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-2">
+              {summary?.spendingByCategory?.length ? summary.spendingByCategory.map((category) => (
+                <div className="flex items-center justify-between gap-2.5 text-[11px]" key={`${category.categoryId || "none"}-${category.currency}`}>
+                  <b>{category.categoryName}</b>
+                  <strong className="whitespace-nowrap">{formatCurrency(Number(category.monthlyCost), category.currency)}</strong>
+                </div>
+              )) : <small className="text-[11px] text-muted">No active subscription spend yet</small>}
+            </div>
           </article>
         </section>
 
@@ -467,11 +485,11 @@ export function SubscriptionsPage({ auth }) {
                 </div>
                 {cycleProgress && (
                   <div className="grid w-[180px] shrink-0 content-center gap-1" aria-label="Billing cycle remaining">
-                    <span className="truncate text-[9px] leading-3 text-muted">
+                    <span className="truncate text-[11px] font-medium leading-4 text-muted">
                       {cycleProgress.isOverdue ? "0 days left" : `${cycleProgress.daysRemaining} ${cycleProgress.daysRemaining === 1 ? "day" : "days"} left`}
                     </span>
                     <div
-                      className="h-1 overflow-hidden rounded-full bg-border/60"
+                      className="h-2 overflow-hidden rounded-full bg-border/60"
                       role="progressbar"
                       aria-label="Time remaining in billing cycle"
                       aria-valuemin={0}
@@ -495,6 +513,7 @@ export function SubscriptionsPage({ auth }) {
                   {item.status === "PAUSED" && <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-primary-hover hover:underline" type="button" onClick={() => changeStatus(item, "ACTIVE")}>Resume</button>}
                   {item.status !== "CANCELLED" && <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-danger hover:underline" type="button" onClick={() => changeStatus(item, "CANCELLED")}>Cancel</button>}
                   {item.status === "CANCELLED" && <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-primary-hover hover:underline" type="button" onClick={() => changeStatus(item, "ACTIVE")}>Restore</button>}
+                  <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-danger hover:underline disabled:cursor-wait disabled:opacity-50" type="button" onClick={() => deleteSubscription(item)} disabled={deletingSubscriptionId === item.id} aria-label={`Delete ${item.name} subscription`}>{deletingSubscriptionId === item.id ? "Deleting…" : "Delete"}</button>
                   {!!item.statusHistory?.length && <details className="relative text-[10px] text-muted">
                     <summary className="cursor-pointer">History</summary>
                     <ul className="absolute right-0 z-[1] mt-[7px] w-max max-w-[260px] rounded-md border border-border bg-white py-[9px] pr-3 pl-[25px] shadow-[0_8px_20px_rgba(15,23,42,0.1)]">{item.statusHistory.map((entry, index) => (

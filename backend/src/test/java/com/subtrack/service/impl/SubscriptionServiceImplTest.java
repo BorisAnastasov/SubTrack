@@ -18,6 +18,7 @@ import com.subtrack.exception.category.CategoryNotFoundException;
 import com.subtrack.exception.sub.SubscriptionNotFoundException;
 import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.CategoryRepository;
+import com.subtrack.repository.SubscriptionReminderRepository;
 import com.subtrack.repository.SubscriptionRepository;
 import com.subtrack.repository.SubscriptionStatusChangeRepository;
 import com.subtrack.repository.UserRepository;
@@ -50,6 +51,9 @@ class SubscriptionServiceImplTest {
     private SubscriptionRepository subscriptionRepository;
 
     @Mock
+    private SubscriptionReminderRepository reminderRepository;
+
+    @Mock
     private SubscriptionStatusChangeRepository statusChangeRepository;
 
     @Mock
@@ -63,6 +67,19 @@ class SubscriptionServiceImplTest {
 
     @InjectMocks
     private SubscriptionServiceImpl subscriptionService;
+
+    @Test
+    void testDeleteSubscriptionDeletesOwnedSubscriptionAndRelatedData() {
+        Subscription subscription = createSubscription();
+        when(subscriptionRepository.findByIdAndUserId(subscription.getId(), 42L))
+                .thenReturn(Optional.of(subscription));
+
+        subscriptionService.deleteSubscription(42L, subscription.getId());
+
+        verify(reminderRepository).deleteAllBySubscriptionId(subscription.getId());
+        verify(statusChangeRepository).deleteAllBySubscriptionId(subscription.getId());
+        verify(subscriptionRepository).delete(subscription);
+    }
 
     @Test
     void testSearchSubscriptionsSucceeds() {

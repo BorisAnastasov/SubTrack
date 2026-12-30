@@ -1,5 +1,6 @@
 package com.subtrack.service.impl;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.subtrack.dto.response.CurrencyConversionResponse;
@@ -19,7 +20,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -29,8 +32,14 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class ExchangeRateServiceImpl implements ExchangeRateService {
 
-    private static final String FRANKFURTER_URL = "https://api.frankfurter.dev/v1/latest";
-    private static final String CACHE_KEY_PREFIX = "exchange-rates:";
+    private record ExchangeRateApiResponse(
+            String result,
+            @JsonProperty("base_code") String baseCode,
+            @JsonProperty("time_last_update_unix") Long timeLastUpdateUnix,
+            Map<String, Double> rates) {}
+
+    private static final String EXCHANGE_RATE_API_URL = "https://open.er-api.com/v6/latest/{base}";
+    private static final String CACHE_KEY_PREFIX = "exchange-rates:v2:";
     private static final Pattern CURRENCY_CODE = Pattern.compile("[A-Z]{3}");
     private static final String LEGACY_BGN = "BGN";
     private static final BigDecimal BGN_PER_EUR = new BigDecimal("1.95583");
@@ -136,17 +145,21 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
 
     private CachedRates fetchAndCacheRates(String baseCurrency, String cacheKey) {
         try {
-            FrankfurterResponse response = restClientBuilder.build()
+            ExchangeRateApiResponse response = restClientBuilder.build()
                     .get()
-                    .uri(FRANKFURTER_URL + "?base={base}", baseCurrency)
+                    .uri(EXCHANGE_RATE_API_URL, baseCurrency)
                     .retrieve()
-                    .body(FrankfurterResponse.class);
-            if (response == null || response.rates() == null || response.date() == null
-                    || !baseCurrency.equals(response.base())) {
+                    .body(ExchangeRateApiResponse.class);
+            if (response == null || !"success".equals(response.result()) || response.rates() == null
+                    || response.rates().isEmpty() || response.timeLastUpdateUnix() == null
+                    || response.timeLastUpdateUnix() <= 0 || !baseCurrency.equals(response.baseCode())) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_GATEWAY, "Exchange rate provider returned invalid data");
             }
-            CachedRates fresh = new CachedRates(response.date(), Map.copyOf(response.rates()));
+            LocalDate rateDate = Instant.ofEpochSecond(response.timeLastUpdateUnix())
+                    .atZone(ZoneOffset.UTC)
+                    .toLocalDate();
+            CachedRates fresh = new CachedRates(rateDate, Map.copyOf(response.rates()));
             try {
                 redisTemplate.opsForValue().set(cacheKey, objectMapper.writeValueAsString(fresh), cacheTtl);
             } catch (JsonProcessingException exception) {
@@ -170,9 +183,6 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Currency must be a three-letter code");
         }
         return normalized;
-    }
-
-    private record FrankfurterResponse(String base, LocalDate date, Map<String, Double> rates) {
     }
 
     private record CachedRates(LocalDate rateDate, Map<String, Double> rates) {

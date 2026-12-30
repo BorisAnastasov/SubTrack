@@ -57,7 +57,7 @@ class ExchangeRateServiceImplTest {
 
     @Test
     void testGetRatesSucceedsFromCache() {
-        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+        when(valueOperations.get("exchange-rates:v2:EUR")).thenReturn(
                 "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10,\"GBP\":0.85}}");
 
         ExchangeRatesResponse response = exchangeRateService.getRates(" eur ");
@@ -71,9 +71,9 @@ class ExchangeRateServiceImplTest {
     @Test
     void testGetRatesSucceedsFromProvider() {
         mockServer.expect(requestTo(
-                        "https://api.frankfurter.dev/v1/latest?base=EUR"))
+                        "https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withSuccess(
-                        "{\"base\":\"EUR\",\"date\":\"2026-01-10\",\"rates\":{\"USD\":1.10,\"GBP\":0.85}}",
+                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,\"rates\":{\"USD\":1.10,\"GBP\":0.85,\"BMD\":1.06509}}",
                         MediaType.APPLICATION_JSON));
 
         ExchangeRatesResponse response = exchangeRateService.getRates("EUR");
@@ -81,8 +81,9 @@ class ExchangeRateServiceImplTest {
         assertEquals("EUR", response.baseCurrency());
         assertEquals(LocalDate.of(2026, 1, 10), response.rateDate());
         assertEquals(1.10, response.rates().get("USD"));
+        assertEquals(1.06509, response.rates().get("BMD"));
         verify(valueOperations).set(
-                org.mockito.ArgumentMatchers.eq("exchange-rates:EUR"),
+                org.mockito.ArgumentMatchers.eq("exchange-rates:v2:EUR"),
                 org.mockito.ArgumentMatchers.contains("\"USD\":1.1"),
                 org.mockito.ArgumentMatchers.eq(Duration.ofHours(6)));
         mockServer.verify();
@@ -90,11 +91,11 @@ class ExchangeRateServiceImplTest {
 
     @Test
     void testGetRatesWithMalformedCacheFetchesFromProvider() {
-        when(valueOperations.get("exchange-rates:EUR")).thenReturn("{invalid");
+        when(valueOperations.get("exchange-rates:v2:EUR")).thenReturn("{invalid");
         mockServer.expect(requestTo(
-                        "https://api.frankfurter.dev/v1/latest?base=EUR"))
+                        "https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withSuccess(
-                        "{\"base\":\"EUR\",\"date\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}",
+                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,\"rates\":{\"USD\":1.10}}",
                         MediaType.APPLICATION_JSON));
 
         ExchangeRatesResponse response = exchangeRateService.getRates("EUR");
@@ -105,12 +106,12 @@ class ExchangeRateServiceImplTest {
 
     @Test
     void testGetRatesWithUnavailableRedisFetchesFromProvider() {
-        when(valueOperations.get("exchange-rates:EUR"))
+        when(valueOperations.get("exchange-rates:v2:EUR"))
                 .thenThrow(new RedisConnectionFailureException("Redis unavailable"));
         mockServer.expect(requestTo(
-                        "https://api.frankfurter.dev/v1/latest?base=EUR"))
+                        "https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withSuccess(
-                        "{\"base\":\"EUR\",\"date\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}",
+                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,\"rates\":{\"USD\":1.10}}",
                         MediaType.APPLICATION_JSON));
 
         ExchangeRatesResponse response = exchangeRateService.getRates("EUR");
@@ -121,7 +122,7 @@ class ExchangeRateServiceImplTest {
 
     @Test
     void testGetRatesForLegacyBgnSucceeds() {
-        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+        when(valueOperations.get("exchange-rates:v2:EUR")).thenReturn(
                 "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10,\"GBP\":0.85}}");
 
         ExchangeRatesResponse response = exchangeRateService.getRates("BGN");
@@ -156,9 +157,9 @@ class ExchangeRateServiceImplTest {
     @Test
     void testGetRatesWithInvalidProviderDataThrowsBadGateway() {
         mockServer.expect(requestTo(
-                        "https://api.frankfurter.dev/v1/latest?base=EUR"))
+                        "https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withSuccess(
-                        "{\"base\":\"USD\",\"date\":\"2026-01-10\",\"rates\":{\"GBP\":0.85}}",
+                        "{\"result\":\"success\",\"base_code\":\"USD\",\"time_last_update_unix\":1768003200,\"rates\":{\"GBP\":0.85}}",
                         MediaType.APPLICATION_JSON));
 
         ResponseStatusException exception = assertThrows(
@@ -173,7 +174,7 @@ class ExchangeRateServiceImplTest {
     @Test
     void testGetRatesWithUnavailableProviderThrowsServiceUnavailable() {
         mockServer.expect(requestTo(
-                        "https://api.frankfurter.dev/v1/latest?base=EUR"))
+                        "https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 
         ResponseStatusException exception = assertThrows(
@@ -182,6 +183,38 @@ class ExchangeRateServiceImplTest {
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exception.getStatusCode());
         assertEquals("Exchange rate provider is unavailable", exception.getReason());
+        mockServer.verify();
+    }
+
+    @Test
+    void testConvertToBmdSucceedsFromProvider() {
+        mockServer.expect(requestTo("https://open.er-api.com/v6/latest/EUR"))
+                .andRespond(withSuccess(
+                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,\"rates\":{\"BMD\":1.06509}}",
+                        MediaType.APPLICATION_JSON));
+
+        CurrencyConversionResponse response = exchangeRateService.convert(
+                new BigDecimal("100"), "EUR", "BMD");
+
+        assertEquals(new BigDecimal("106.51"), response.convertedAmount());
+        assertEquals(new BigDecimal("1.06509"), response.exchangeRate());
+        assertEquals(LocalDate.of(2026, 1, 10), response.rateDate());
+        mockServer.verify();
+    }
+
+    @Test
+    void testConvertToBmdRefreshesLegacyProviderCache() {
+        lenient().when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+                "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
+        mockServer.expect(requestTo("https://open.er-api.com/v6/latest/EUR"))
+                .andRespond(withSuccess(
+                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,\"rates\":{\"BMD\":1.06509}}",
+                        MediaType.APPLICATION_JSON));
+
+        CurrencyConversionResponse response = exchangeRateService.convert(
+                new BigDecimal("100"), "EUR", "BMD");
+
+        assertEquals(new BigDecimal("106.51"), response.convertedAmount());
         mockServer.verify();
     }
 
@@ -199,7 +232,7 @@ class ExchangeRateServiceImplTest {
 
     @Test
     void testConvertSucceedsFromCache() {
-        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+        when(valueOperations.get("exchange-rates:v2:EUR")).thenReturn(
                 "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
 
         CurrencyConversionResponse response = exchangeRateService.convert(
@@ -212,7 +245,7 @@ class ExchangeRateServiceImplTest {
 
     @Test
     void testConvertFromLegacyBgnSucceeds() {
-        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+        when(valueOperations.get("exchange-rates:v2:EUR")).thenReturn(
                 "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
 
         CurrencyConversionResponse response = exchangeRateService.convert(
@@ -226,7 +259,7 @@ class ExchangeRateServiceImplTest {
 
     @Test
     void testConvertToLegacyBgnSucceeds() {
-        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+        when(valueOperations.get("exchange-rates:v2:EUR")).thenReturn(
                 "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
 
         CurrencyConversionResponse response = exchangeRateService.convert(
@@ -238,7 +271,7 @@ class ExchangeRateServiceImplTest {
 
     @Test
     void testConvertWithMissingRateThrows() {
-        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+        when(valueOperations.get("exchange-rates:v2:EUR")).thenReturn(
                 "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
 
         ResponseStatusException exception = assertThrows(

@@ -11,7 +11,7 @@ version = '1.0-SNAPSHOT'
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -83,6 +83,14 @@ jacocoTestCoverageVerification {
             }
         }
     }
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.named('bootJar') {
+    archiveFileName = 'app.jar'
 }
 
 check.dependsOn jacocoTestCoverageVerification

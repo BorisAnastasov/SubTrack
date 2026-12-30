@@ -45,6 +45,7 @@ public final class ApiConstants {
     public static final String SUBSCRIPTIONS_SUMMARY = SUBSCRIPTIONS_BASE + "/summary";
     public static final String SUBSCRIPTIONS_EXPORT = SUBSCRIPTIONS_BASE + "/export";
     public static final String SUBSCRIPTION_EDIT = SUBSCRIPTIONS_BASE + "/edit" + PATH_ID;
+    public static final String SUBSCRIPTION_DELETE = SUBSCRIPTIONS_BASE + PATH_ID;
     public static final String SUBSCRIPTION_STATUS = SUBSCRIPTIONS_BASE + PATH_SUBSCRIPTION_STATUS;
     public static final String SUBSCRIPTIONS_OPTIONS = SUBSCRIPTIONS_BASE + "/options";
 

@@ -28,6 +28,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -105,6 +106,14 @@ public class SubscriptionController {
             @PathVariable Long id,
             @Valid @RequestBody UpdateSubscriptionRequest request) {
         return ResponseEntity.ok(subscriptionService.editSubscription(user.getId(), id, request));
+    }
+
+    @DeleteMapping(ApiConstants.SUBSCRIPTION_DELETE)
+    public ResponseEntity<Void> deleteSubscription(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @PathVariable Long id) {
+        subscriptionService.deleteSubscription(user.getId(), id);
+        return ResponseEntity.noContent().build();
     }
 
     @PatchMapping(ApiConstants.SUBSCRIPTION_STATUS)
