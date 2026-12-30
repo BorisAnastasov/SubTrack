@@ -1,0 +1,286 @@
+package com.subtrack.service.impl;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.subtrack.dto.response.CurrencyConversionResponse;
+import com.subtrack.dto.response.ExchangeRatesResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+@ExtendWith(MockitoExtension.class)
+class ExchangeRateServiceImplTest {
+
+    @Mock
+    private StringRedisTemplate redisTemplate;
+
+    @Mock
+    private ValueOperations<String, String> valueOperations;
+
+    private ExchangeRateServiceImpl exchangeRateService;
+    private MockRestServiceServer mockServer;
+
+    @BeforeEach
+    void setUp() {
+        RestClient.Builder restClientBuilder = RestClient.builder();
+        mockServer = MockRestServiceServer.bindTo(restClientBuilder).build();
+        ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+        exchangeRateService = new ExchangeRateServiceImpl(
+                restClientBuilder, redisTemplate, objectMapper);
+        ReflectionTestUtils.setField(exchangeRateService, "cacheTtl", Duration.ofHours(6));
+        lenient().when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    }
+
+    @Test
+    void testGetRatesSucceedsFromCache() {
+        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+                "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10,\"GBP\":0.85}}");
+
+        ExchangeRatesResponse response = exchangeRateService.getRates(" eur ");
+
+        assertEquals("EUR", response.baseCurrency());
+        assertEquals(LocalDate.of(2026, 1, 10), response.rateDate());
+        assertEquals(1.10, response.rates().get("USD"));
+        mockServer.verify();
+    }
+
+    @Test
+    void testGetRatesSucceedsFromProvider() {
+        mockServer.expect(requestTo(
+                        "https://api.frankfurter.dev/v1/latest?base=EUR"))
+                .andRespond(withSuccess(
+                        "{\"base\":\"EUR\",\"date\":\"2026-01-10\",\"rates\":{\"USD\":1.10,\"GBP\":0.85}}",
+                        MediaType.APPLICATION_JSON));
+
+        ExchangeRatesResponse response = exchangeRateService.getRates("EUR");
+
+        assertEquals("EUR", response.baseCurrency());
+        assertEquals(LocalDate.of(2026, 1, 10), response.rateDate());
+        assertEquals(1.10, response.rates().get("USD"));
+        verify(valueOperations).set(
+                org.mockito.ArgumentMatchers.eq("exchange-rates:EUR"),
+                org.mockito.ArgumentMatchers.contains("\"USD\":1.1"),
+                org.mockito.ArgumentMatchers.eq(Duration.ofHours(6)));
+        mockServer.verify();
+    }
+
+    @Test
+    void testGetRatesWithMalformedCacheFetchesFromProvider() {
+        when(valueOperations.get("exchange-rates:EUR")).thenReturn("{invalid");
+        mockServer.expect(requestTo(
+                        "https://api.frankfurter.dev/v1/latest?base=EUR"))
+                .andRespond(withSuccess(
+                        "{\"base\":\"EUR\",\"date\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}",
+                        MediaType.APPLICATION_JSON));
+
+        ExchangeRatesResponse response = exchangeRateService.getRates("EUR");
+
+        assertEquals(1.10, response.rates().get("USD"));
+        mockServer.verify();
+    }
+
+    @Test
+    void testGetRatesWithUnavailableRedisFetchesFromProvider() {
+        when(valueOperations.get("exchange-rates:EUR"))
+                .thenThrow(new RedisConnectionFailureException("Redis unavailable"));
+        mockServer.expect(requestTo(
+                        "https://api.frankfurter.dev/v1/latest?base=EUR"))
+                .andRespond(withSuccess(
+                        "{\"base\":\"EUR\",\"date\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}",
+                        MediaType.APPLICATION_JSON));
+
+        ExchangeRatesResponse response = exchangeRateService.getRates("EUR");
+
+        assertEquals(1.10, response.rates().get("USD"));
+        mockServer.verify();
+    }
+
+    @Test
+    void testGetRatesForLegacyBgnSucceeds() {
+        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+                "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10,\"GBP\":0.85}}");
+
+        ExchangeRatesResponse response = exchangeRateService.getRates("BGN");
+
+        assertEquals("BGN", response.baseCurrency());
+        assertEquals(LocalDate.of(2026, 1, 10), response.rateDate());
+        assertTrue(response.rates().containsKey("EUR"));
+        assertTrue(response.rates().containsKey("USD"));
+        assertTrue(response.rates().containsKey("GBP"));
+    }
+
+    @Test
+    void testGetRatesWithInvalidCurrencyThrows() {
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> exchangeRateService.getRates("EU"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Currency must be a three-letter code", exception.getReason());
+    }
+
+    @Test
+    void testGetRatesWithNullCurrencyThrows() {
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> exchangeRateService.getRates(null));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Currency is required", exception.getReason());
+    }
+
+    @Test
+    void testGetRatesWithInvalidProviderDataThrowsBadGateway() {
+        mockServer.expect(requestTo(
+                        "https://api.frankfurter.dev/v1/latest?base=EUR"))
+                .andRespond(withSuccess(
+                        "{\"base\":\"USD\",\"date\":\"2026-01-10\",\"rates\":{\"GBP\":0.85}}",
+                        MediaType.APPLICATION_JSON));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> exchangeRateService.getRates("EUR"));
+
+        assertEquals(HttpStatus.BAD_GATEWAY, exception.getStatusCode());
+        assertEquals("Exchange rate provider returned invalid data", exception.getReason());
+        mockServer.verify();
+    }
+
+    @Test
+    void testGetRatesWithUnavailableProviderThrowsServiceUnavailable() {
+        mockServer.expect(requestTo(
+                        "https://api.frankfurter.dev/v1/latest?base=EUR"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> exchangeRateService.getRates("EUR"));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exception.getStatusCode());
+        assertEquals("Exchange rate provider is unavailable", exception.getReason());
+        mockServer.verify();
+    }
+
+    @Test
+    void testConvertSameCurrencySucceedsWithoutFetchingRates() {
+        CurrencyConversionResponse response = exchangeRateService.convert(
+                new BigDecimal("125.50"), " eur ", "EUR");
+
+        assertEquals(new BigDecimal("125.50"), response.amount());
+        assertEquals("EUR", response.fromCurrency());
+        assertEquals(new BigDecimal("125.50"), response.convertedAmount());
+        assertEquals("EUR", response.toCurrency());
+        assertEquals(BigDecimal.ONE, response.exchangeRate());
+    }
+
+    @Test
+    void testConvertSucceedsFromCache() {
+        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+                "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
+
+        CurrencyConversionResponse response = exchangeRateService.convert(
+                new BigDecimal("100"), "EUR", "USD");
+
+        assertEquals(new BigDecimal("110.00"), response.convertedAmount());
+        assertEquals(new BigDecimal("1.1"), response.exchangeRate());
+        assertEquals(LocalDate.of(2026, 1, 10), response.rateDate());
+    }
+
+    @Test
+    void testConvertFromLegacyBgnSucceeds() {
+        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+                "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
+
+        CurrencyConversionResponse response = exchangeRateService.convert(
+                new BigDecimal("195.583"), "BGN", "USD");
+
+        assertEquals(new BigDecimal("110.00"), response.convertedAmount());
+        assertEquals("BGN", response.fromCurrency());
+        assertEquals("USD", response.toCurrency());
+        assertEquals(LocalDate.of(2026, 1, 10), response.rateDate());
+    }
+
+    @Test
+    void testConvertToLegacyBgnSucceeds() {
+        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+                "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
+
+        CurrencyConversionResponse response = exchangeRateService.convert(
+                new BigDecimal("100"), "EUR", "BGN");
+
+        assertEquals(new BigDecimal("195.58"), response.convertedAmount());
+        assertEquals(new BigDecimal("1.95583"), response.exchangeRate());
+    }
+
+    @Test
+    void testConvertWithMissingRateThrows() {
+        when(valueOperations.get("exchange-rates:EUR")).thenReturn(
+                "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> exchangeRateService.convert(
+                        new BigDecimal("100"), "EUR", "GBP"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals(
+                "No exchange rate available from EUR to GBP",
+                exception.getReason());
+    }
+
+    @Test
+    void testConvertWithNegativeAmountThrows() {
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> exchangeRateService.convert(
+                        new BigDecimal("-1"), "EUR", "USD"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("amount must be zero or greater", exception.getReason());
+    }
+
+    @Test
+    void testConvertWithNullAmountThrows() {
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> exchangeRateService.convert(null, "EUR", "USD"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("amount must be zero or greater", exception.getReason());
+    }
+
+    @Test
+    void testConvertWithInvalidCurrencyThrows() {
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> exchangeRateService.convert(
+                        new BigDecimal("100"), "EURO", "USD"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Currency must be a three-letter code", exception.getReason());
+    }
+}
