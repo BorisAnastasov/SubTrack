@@ -31,7 +31,7 @@ import java.time.LocalDate;
 @RestController
 @RequiredArgsConstructor
 @Validated
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('ADMIN')")
 public class AdminUserController {
 
     public static final int MAX_VALUE = 100;

@@ -55,7 +55,7 @@ class JwtAuthenticationFilterTest {
         UserDetails userDetails = org.springframework.security.core.userdetails.User
                 .withUsername("person@example.com")
                 .password("password")
-                .authorities("ROLE_USER")
+                .authorities("USER")
                 .build();
         when(jwtService.extractUsername("valid-token")).thenReturn("person@example.com");
         when(userDetailsService.loadUserByUsername("person@example.com"))

@@ -1,5 +1,6 @@
 package com.subtrack.security;
 
+import com.subtrack.constant.RoleConstants;
 import com.subtrack.entity.Role;
 import com.subtrack.entity.User;
 import com.subtrack.repository.UserRepository;
@@ -34,7 +35,7 @@ class CustomUserDetailsServiceTest {
         user.setId(42L);
         user.setEmail("person@example.com");
         user.setPasswordHash("encoded-password");
-        user.setRoles(new HashSet<>(Set.of(new Role(1L, "ROLE_USER"))));
+        user.setRoles(new HashSet<>(Set.of(new Role(1L, RoleConstants.ROLE_USER))));
         when(userRepository.findByEmail("person@example.com"))
                 .thenReturn(Optional.of(user));
 
@@ -45,7 +46,7 @@ class CustomUserDetailsServiceTest {
         assertEquals("person@example.com", details.getUsername());
         assertEquals("encoded-password", details.getPassword());
         assertTrue(details.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_USER")));
+                .anyMatch(authority -> authority.getAuthority().equals(RoleConstants.ROLE_USER)));
     }
 
     @Test

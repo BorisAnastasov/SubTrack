@@ -34,7 +34,7 @@ import java.util.List;
 @RestController
 @RequiredArgsConstructor
 @Validated
-@PreAuthorize("hasRole('USER') and !hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('USER') and !hasAuthority('ADMIN')")
 public class TaxObligationController {
 
     public static final int MAX_DAYS = 365;

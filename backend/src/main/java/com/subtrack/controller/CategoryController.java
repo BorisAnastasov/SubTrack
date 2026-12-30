@@ -23,7 +23,7 @@ import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('USER') and !hasRole('ADMIN')")
+@PreAuthorize("hasAuthority('USER') and !hasAuthority('ADMIN')")
 public class CategoryController {
 
     private final CategoryService categoryService;

@@ -33,7 +33,7 @@ class JwtServiceTest {
         userDetails = org.springframework.security.core.userdetails.User
                 .withUsername("person@example.com")
                 .password("password")
-                .authorities("ROLE_USER")
+                .authorities("USER")
                 .build();
     }
 
@@ -51,7 +51,7 @@ class JwtServiceTest {
         UserDetails anotherUser = org.springframework.security.core.userdetails.User
                 .withUsername("other@example.com")
                 .password("password")
-                .authorities("ROLE_USER")
+                .authorities("USER")
                 .build();
 
         assertFalse(jwtService.isTokenValid(token, anotherUser));
