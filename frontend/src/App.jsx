@@ -31,7 +31,7 @@ export default function App() {
   const [themeError, setThemeError] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
-  const isAdmin = auth?.roles?.includes("ROLE_ADMIN") ?? false;
+  const isAdmin = auth?.roles?.includes("ADMIN") ?? false;
 
   useEffect(() => {
     if (!isRestoringSession) {

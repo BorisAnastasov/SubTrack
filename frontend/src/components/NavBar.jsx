@@ -12,7 +12,7 @@ const links = [
 
 export function NavBar({ auth, theme, onToggleTheme }) {
   const location = useLocation();
-  const isAdmin = auth?.roles?.includes("ROLE_ADMIN") ?? false;
+  const isAdmin = auth?.roles?.includes("ADMIN") ?? false;
   const navRef = useRef(null);
   const indicatorRef = useRef(null);
 

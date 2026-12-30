@@ -272,7 +272,7 @@ export function AdminUsersPage({ auth }) {
                   <tr key={user.id} className="text-[12px] text-foreground">
                     <td className="px-5 py-3.5 font-semibold">{user.email}</td>
                     <td className="px-5 py-3.5">
-                      {user.roles.includes("ROLE_ADMIN") ? "Admin" : "User"}
+                      {user.roles.includes("ADMIN") ? "Admin" : "User"}
                     </td>
                     <td className="px-5 py-3.5">
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${user.verified ? "bg-primary/10 text-primary-hover" : "bg-amber-500/10 text-amber-700"}`}>
