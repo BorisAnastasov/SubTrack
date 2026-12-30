@@ -33,6 +33,15 @@ The React frontend communicates with a Spring Boot REST API. Spring Boot uses Po
 | Email | Spring Mail / SMTP |
 | Build and test | Gradle, Checkstyle, JaCoCo |
 
+## Hosting Platforms
+
+| Component | Hosting platform |
+| --- | --- |
+| PostgreSQL database | Neon |
+| Redis cache | Upstash |
+| Spring Boot backend | Render |
+| React frontend | Vercel |
+
 ## Prerequisites
 
 - JDK 25
