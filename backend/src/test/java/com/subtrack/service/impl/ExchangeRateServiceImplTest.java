@@ -1,6 +1,5 @@
 package com.subtrack.service.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.subtrack.dto.response.CurrencyConversionResponse;
 import com.subtrack.dto.response.ExchangeRatesResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +16,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -48,7 +49,7 @@ class ExchangeRateServiceImplTest {
     void setUp() {
         RestClient.Builder restClientBuilder = RestClient.builder();
         mockServer = MockRestServiceServer.bindTo(restClientBuilder).build();
-        ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+        ObjectMapper objectMapper = JsonMapper.builder().findAndAddModules().build();
         exchangeRateService = new ExchangeRateServiceImpl(
                 restClientBuilder, redisTemplate, objectMapper);
         ReflectionTestUtils.setField(exchangeRateService, "cacheTtl", Duration.ofHours(6));

@@ -1,8 +1,6 @@
 package com.subtrack.service.impl;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.subtrack.dto.response.CurrencyConversionResponse;
 import com.subtrack.dto.response.ExchangeRatesResponse;
 import com.subtrack.service.ExchangeRateService;
@@ -16,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -36,7 +36,7 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
             String result,
             @JsonProperty("base_code") String baseCode,
             @JsonProperty("time_last_update_unix") Long timeLastUpdateUnix,
-            Map<String, Double> rates) {}
+            Map<String, Double> rates) { }
 
     private static final String EXCHANGE_RATE_API_URL = "https://open.er-api.com/v6/latest/{base}";
     private static final String CACHE_KEY_PREFIX = "exchange-rates:v2:";
@@ -137,7 +137,7 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
             log.warn("Ignoring invalid cached exchange rates for {}", baseCurrency);
         } catch (RedisConnectionFailureException exception) {
             log.warn("Redis unavailable while reading exchange rates for {}", baseCurrency, exception);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             log.warn("Ignoring malformed cached exchange rates for {}", baseCurrency, exception);
         }
         return null;
@@ -162,7 +162,7 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
             CachedRates fresh = new CachedRates(rateDate, Map.copyOf(response.rates()));
             try {
                 redisTemplate.opsForValue().set(cacheKey, objectMapper.writeValueAsString(fresh), cacheTtl);
-            } catch (JsonProcessingException exception) {
+            } catch (JacksonException exception) {
                 log.warn("Could not serialize exchange rates for Redis: {}", baseCurrency, exception);
             } catch (RedisConnectionFailureException exception) {
                 log.warn("Redis unavailable while caching exchange rates for {}", baseCurrency, exception);
