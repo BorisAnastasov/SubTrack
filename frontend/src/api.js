@@ -6,7 +6,7 @@ let refreshPromise;
 export class ApiUnavailableError extends Error {
   constructor(message) {
     super(message);
-    this.name = "ApiUnavailableError";
+    this.name = "ApiUnavailableError";b
   }
 }
 

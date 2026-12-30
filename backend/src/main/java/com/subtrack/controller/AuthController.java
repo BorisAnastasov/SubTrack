@@ -10,6 +10,7 @@ import com.subtrack.dto.request.RegisterRequest;
 import com.subtrack.dto.request.ResendVerificationRequest;
 import com.subtrack.dto.request.ResetPasswordRequest;
 import com.subtrack.dto.response.AuthResponse;
+import com.subtrack.exception.auth.AuthException;
 import com.subtrack.security.CustomUserDetails;
 import com.subtrack.security.JwtService;
 import com.subtrack.service.AuthService;
@@ -21,7 +22,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -77,7 +77,7 @@ public class AuthController {
     public ResponseEntity<AuthResponse> refresh(HttpServletRequest request) {
         String refreshToken = jwtService.getJwtFromCookies(request, JwtService.REFRESH_COOKIE_NAME);
         if (refreshToken == null || refreshToken.isBlank()) {
-            throw new ResponseStatusException(
+            throw new AuthException(
                     HttpStatus.UNAUTHORIZED,
                     MessageConstants.ERROR_REFRESH_TOKEN_NOT_FOUND
             );
