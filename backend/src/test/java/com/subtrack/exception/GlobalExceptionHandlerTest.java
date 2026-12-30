@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -107,6 +108,21 @@ class GlobalExceptionHandlerTest {
                 HttpStatus.UNAUTHORIZED,
                 "INVALID_CREDENTIALS",
                 "Invalid email or password");
+    }
+
+    @Test
+    void testHandleAccessDeniedSucceeds() {
+        MockHttpServletRequest request = createRequest("/api/subscriptions/query");
+
+        ResponseEntity<ErrorResponse> response =
+                exceptionHandler.handleAccessDenied(
+                        new AccessDeniedException("Access Denied"), request);
+
+        assertError(
+                response,
+                HttpStatus.FORBIDDEN,
+                "FORBIDDEN",
+                "You do not have permission to access this resource");
     }
 
     @Test
