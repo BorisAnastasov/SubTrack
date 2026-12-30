@@ -17,7 +17,7 @@ SubTrack is a full-stack personal finance application for tracking recurring sub
 
 ## System Architecture
 
-![SubTrack architecture diagram](docs/architecture-diagram.png)
+![SubTrack architecture diagram](docs/architecture.png)
 
 The React frontend communicates with a Spring Boot REST API. Spring Boot uses PostgreSQL for persistent application data and Redis for caching. The backend also sends transactional email through SMTP and fetches public exchange rates from `open.er-api.com`.
 
