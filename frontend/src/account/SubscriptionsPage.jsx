@@ -84,6 +84,7 @@ export function SubscriptionsPage({ auth }) {
   const [categories, setCategories] = useState([]);
   const [summary, setSummary] = useState(null);
   const [upcoming, setUpcoming] = useState([]);
+  const [loadingUpcoming, setLoadingUpcoming] = useState(true);
   const [currencyCodes, setCurrencyCodes] = useState(["EUR", "USD"]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -153,7 +154,6 @@ export function SubscriptionsPage({ auth }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setVisibleCount(RESULTS_PER_PAGE);
     const timer = setTimeout(() => loadSubscriptions(() => active), search ? 250 : 0);
     return () => {
       active = false;
@@ -184,7 +184,8 @@ export function SubscriptionsPage({ auth }) {
     let active = true;
     subscriptionRequest(`/upcoming?days=${upcomingDays}`, auth.accessToken)
       .then((items) => { if (active) setUpcoming(items); })
-      .catch((requestError) => { if (active) setFeatureError(requestError.message || "Could not load upcoming renewals."); });
+      .catch((requestError) => { if (active) setFeatureError(requestError.message || "Could not load upcoming renewals."); })
+      .finally(() => { if (active) setLoadingUpcoming(false); });
     return () => { active = false; };
   }, [auth.accessToken, upcomingDays, subscriptions]);
 
@@ -429,7 +430,7 @@ export function SubscriptionsPage({ auth }) {
               </select>
             </label>
           </div>
-          {loading ? <p className="m-0 py-[17px] pb-1 text-[12px] text-muted">Loading renewals…</p> : upcoming.length ? <div className="grid grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-2.5">{upcoming.map((item) => (
+          {loadingUpcoming && !upcoming.length ? <p className="m-0 py-[17px] pb-1 text-[12px] text-muted">Loading renewals…</p> : upcoming.length ? <div className="grid grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-2.5">{upcoming.map((item) => (
             <div className="flex min-w-0 items-center gap-[11px] rounded-[7px] border border-border p-[11px]" key={item.id}>
               <span className="grid h-[37px] w-[37px] flex-none place-items-center rounded-[9px] bg-primary-tint font-bold text-primary-hover">{item.name.slice(0, 1).toUpperCase()}</span>
               <span className="grid min-w-0 flex-1 gap-1 text-[11px]"><b className="overflow-hidden text-ellipsis whitespace-nowrap">{item.name}</b><small className="text-[10px] text-muted">{formatDate(item.nextBillingDate)}</small></span>
@@ -469,22 +470,22 @@ export function SubscriptionsPage({ auth }) {
               <option value="ASCENDING">Ascending</option><option value="DESCENDING">Descending</option>
             </select>
           </div>
-          {loading ? <p className="m-0 py-[17px] pb-1 text-[12px] text-muted">Loading subscriptions…</p> : filteredSubscriptions.length ? (
+          {loading && !subscriptions.length ? <p className="m-0 py-[17px] pb-1 text-[12px] text-muted">Loading subscriptions…</p> : filteredSubscriptions.length ? (
             <div className="grid gap-[9px] overflow-x-auto">{visibleSubscriptions.map((item) => {
               const cycleProgress = item.status === "ACTIVE" ? getCycleProgress(item) : null;
               return (
-              <article className="flex min-w-[620px] items-center gap-2.5 rounded-lg border border-border bg-white p-3" key={item.id}>
-                <span className="grid h-[37px] w-[37px] flex-none place-items-center rounded-[9px] bg-primary-tint font-bold text-primary-hover" style={item.categoryColor ? { backgroundColor: `${item.categoryColor}20`, color: item.categoryColor } : undefined}>
+              <article className="grid min-w-[900px] grid-cols-[37px_minmax(0,1fr)_180px_110px_290px] items-center gap-2.5 rounded-lg border border-border bg-white p-3" key={item.id}>
+                <span className="grid h-[37px] w-[37px] place-items-center rounded-[9px] bg-primary-tint font-bold text-primary-hover" style={item.categoryColor ? { backgroundColor: `${item.categoryColor}20`, color: item.categoryColor } : undefined}>
                   {item.name.slice(0, 1).toUpperCase()}
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0">
                   <div className="flex items-center gap-[9px]"><h3 className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[13px]">{item.name}</h3><span className={`rounded-full px-[7px] py-1 text-[9px] font-semibold capitalize ${item.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : item.status === "PAUSED" ? "bg-yellow-50 text-yellow-700" : "bg-red-50 text-red-700"}`}>{item.status.toLowerCase()}</span></div>
                   <p className="mt-[5px] mb-0 text-[10px] text-muted">{item.categoryName || "Uncategorized"} · {item.billingCycle.toLowerCase()} · Next {formatDate(item.nextBillingDate)}</p>
                   {item.paymentMethod && <small className="mt-[5px] block text-[10px] text-muted">{item.paymentMethod}</small>}
                   {item.notes && <small className="mt-[5px] block max-w-[440px] overflow-hidden text-ellipsis whitespace-nowrap text-[10px] text-muted">{item.notes}</small>}
                 </div>
                 {cycleProgress && (
-                  <div className="grid w-[180px] shrink-0 content-center gap-1" aria-label="Billing cycle remaining">
+                  <div className="grid min-w-0 content-center gap-1" aria-label="Billing cycle remaining">
                     <span className="truncate text-[11px] font-medium leading-4 text-muted">
                       {cycleProgress.isOverdue ? "0 days left" : `${cycleProgress.daysRemaining} ${cycleProgress.daysRemaining === 1 ? "day" : "days"} left`}
                     </span>
@@ -501,19 +502,19 @@ export function SubscriptionsPage({ auth }) {
                     </div>
                   </div>
                 )}
-                {!cycleProgress && <div className="w-[180px] shrink-0" aria-hidden="true" />}
-                <div className="grid w-[110px] shrink-0 gap-1 text-right">
+                {!cycleProgress && <div aria-hidden="true" />}
+                <div className="grid min-w-0 gap-1 text-right">
                   <strong className="text-[12px]">{formatCurrency(Number(item.price), item.currency)}</strong>
                   <small className="text-[9px] text-muted">per {item.billingCycle.toLowerCase()}</small>
                   <small className="text-[9px] text-muted">{formatCurrency(monthlyEquivalent(item), item.currency)} / mo</small>
                 </div>
-                <div className="flex shrink-0 flex-nowrap items-center justify-end gap-[9px] whitespace-nowrap">
-                  <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-primary-hover hover:underline" type="button" onClick={() => openEdit(item)}>Edit</button>
-                  {item.status === "ACTIVE" && <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-primary-hover hover:underline" type="button" onClick={() => changeStatus(item, "PAUSED")}>Pause</button>}
-                  {item.status === "PAUSED" && <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-primary-hover hover:underline" type="button" onClick={() => changeStatus(item, "ACTIVE")}>Resume</button>}
-                  {item.status !== "CANCELLED" && <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-danger hover:underline" type="button" onClick={() => changeStatus(item, "CANCELLED")}>Cancel</button>}
-                  {item.status === "CANCELLED" && <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-primary-hover hover:underline" type="button" onClick={() => changeStatus(item, "ACTIVE")}>Restore</button>}
-                  <button className="border-0 bg-transparent px-0 py-[5px] text-[10px] font-semibold text-danger hover:underline disabled:cursor-wait disabled:opacity-50" type="button" onClick={() => deleteSubscription(item)} disabled={deletingSubscriptionId === item.id} aria-label={`Delete ${item.name} subscription`}>{deletingSubscriptionId === item.id ? "Deleting…" : "Delete"}</button>
+                <div className="flex min-w-0 flex-nowrap items-center justify-end gap-[6px] whitespace-nowrap">
+                  <button className="crud-action-button crud-action-primary" type="button" onClick={() => openEdit(item)}>Edit</button>
+                  {item.status === "ACTIVE" && <button className="crud-action-button crud-action-neutral" type="button" onClick={() => changeStatus(item, "PAUSED")}>Pause</button>}
+                  {item.status === "PAUSED" && <button className="crud-action-button crud-action-success" type="button" onClick={() => changeStatus(item, "ACTIVE")}>Resume</button>}
+                  {item.status !== "CANCELLED" && <button className="crud-action-button crud-action-danger" type="button" onClick={() => changeStatus(item, "CANCELLED")}>Cancel</button>}
+                  {item.status === "CANCELLED" && <button className="crud-action-button crud-action-success" type="button" onClick={() => changeStatus(item, "ACTIVE")}>Restore</button>}
+                  <button className="crud-action-button crud-action-danger" type="button" onClick={() => deleteSubscription(item)} disabled={deletingSubscriptionId === item.id} aria-label={`Delete ${item.name} subscription`}>{deletingSubscriptionId === item.id ? "Deleting…" : "Delete"}</button>
                   {!!item.statusHistory?.length && <details className="relative text-[10px] text-muted">
                     <summary className="cursor-pointer">History</summary>
                     <ul className="absolute right-0 z-[1] mt-[7px] w-max max-w-[260px] rounded-md border border-border bg-white py-[9px] pr-3 pl-[25px] shadow-[0_8px_20px_rgba(15,23,42,0.1)]">{item.statusHistory.map((entry, index) => (

@@ -35,12 +35,12 @@ export function TaxObligationList({ obligations = [], currency = "EUR", onEdit, 
             <small className="text-[9px] text-muted">amount</small>
           </div>
           <div className="flex flex-nowrap items-center justify-end gap-[7px] max-[900px]:col-start-1 max-[900px]:col-end-4 max-[900px]:justify-start">
-            <button className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-primary/20 bg-primary/5 px-2.5 py-[7px] text-[10px] font-semibold text-primary-hover transition hover:-translate-y-px hover:border-primary/35 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" type="button" onClick={() => onEdit(obligation)}>Edit</button>
-            <button className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2.5 py-[7px] text-[10px] font-semibold transition hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 ${obligation.isPaid ? "border-border bg-surface text-secondary hover:bg-background focus-visible:outline-primary" : "border-emerald-600/20 bg-emerald-50 text-emerald-700 hover:border-emerald-600/35 hover:bg-emerald-100 focus-visible:outline-emerald-600"}`} type="button" onClick={() => onTogglePaid(obligation)}>
+            <button className="crud-action-button crud-action-primary shrink-0" type="button" onClick={() => onEdit(obligation)}>Edit</button>
+            <button className={`crud-action-button shrink-0 ${obligation.isPaid ? "crud-action-neutral" : "crud-action-success"}`} type="button" onClick={() => onTogglePaid(obligation)}>
               {!obligation.isPaid && <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3.2 3.2L13 4.5" /></svg>}
               {obligation.isPaid ? "Mark unpaid" : "Mark paid"}
             </button>
-            <button className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-danger/20 bg-danger/5 px-2.5 py-[7px] text-[10px] font-semibold text-danger transition hover:-translate-y-px hover:border-danger/35 hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger" type="button" onClick={() => onDelete(obligation)}>Delete</button>
+            <button className="crud-action-button crud-action-danger shrink-0" type="button" onClick={() => onDelete(obligation)}>Delete</button>
           </div>
         </article>
       ))}

@@ -12,6 +12,7 @@ public final class ApiConstants {
     public static final String CATEGORIES_BASE = API_BASE + "/categories";
     public static final String CURRENCIES_BASE = API_BASE + "/currencies";
     public static final String SETTINGS_BASE = API_BASE + "/settings";
+    public static final String TIPS_BASE = API_BASE + "/tips";
     public static final String ADMIN_USERS_BASE = API_BASE + "/admin/users";
 
     // Path variables
@@ -58,6 +59,9 @@ public final class ApiConstants {
     public static final String TAX_OBLIGATION_EDIT = TAX_OBLIGATIONS_BASE + PATH_ID;
     public static final String TAX_OBLIGATION_PAID = TAX_OBLIGATIONS_BASE + PATH_TAX_OBLIGATION_PAID;
     public static final String TAX_OBLIGATION_DELETE = TAX_OBLIGATIONS_BASE + PATH_ID;
+
+    // Tips endpoints
+    public static final String TIPS = TIPS_BASE;
 
     // Category endpoints
     public static final String CATEGORIES = CATEGORIES_BASE;

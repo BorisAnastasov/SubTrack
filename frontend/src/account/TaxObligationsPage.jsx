@@ -144,7 +144,6 @@ export function TaxObligationsPage({ auth }) {
     let active = true;
     setLoadingList(true);
     setError("");
-    setVisibleCount(RESULTS_PER_PAGE);
     const timer = setTimeout(() => {
       apiRequest("/tax-obligations/query", auth.accessToken, {
         method: "POST",
@@ -170,6 +169,10 @@ export function TaxObligationsPage({ auth }) {
       clearTimeout(timer);
     };
   }, [auth.accessToken, filters, refreshKey]);
+
+  useEffect(() => {
+    setVisibleCount(RESULTS_PER_PAGE);
+  }, [filters]);
 
   function updateFilter(name, value) {
     setFilters((current) => ({ ...current, [name]: value }));

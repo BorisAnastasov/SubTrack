@@ -242,6 +242,84 @@ input {
   font: inherit;
 }
 
+.crud-action-button {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 0 9px;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.crud-action-button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.crud-action-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.crud-action-button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.crud-action-primary {
+  border-color: color-mix(in srgb, var(--color-primary) 24%, transparent);
+  background-color: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface));
+  color: var(--color-primary-hover);
+}
+
+.crud-action-primary:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--color-primary) 42%, transparent);
+  background-color: color-mix(in srgb, var(--color-primary) 13%, var(--color-surface));
+}
+
+.crud-action-neutral {
+  border-color: var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-secondary);
+}
+
+.crud-action-neutral:not(:disabled):hover {
+  background-color: var(--color-background);
+}
+
+.crud-action-success {
+  --crud-action-color: #047857;
+  border-color: color-mix(in srgb, var(--crud-action-color) 24%, transparent);
+  background-color: color-mix(in srgb, var(--crud-action-color) 8%, var(--color-surface));
+  color: var(--crud-action-color);
+}
+
+.crud-action-success:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--crud-action-color) 40%, transparent);
+  background-color: color-mix(in srgb, var(--crud-action-color) 14%, var(--color-surface));
+}
+
+.crud-action-danger {
+  border-color: color-mix(in srgb, var(--color-danger) 24%, transparent);
+  background-color: color-mix(in srgb, var(--color-danger) 7%, var(--color-surface));
+  color: var(--color-danger);
+}
+
+.crud-action-danger:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+  background-color: color-mix(in srgb, var(--color-danger) 13%, var(--color-surface));
+}
+
+:root[data-theme="dark"] .crud-action-success {
+  --crud-action-color: #6ee7b7;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

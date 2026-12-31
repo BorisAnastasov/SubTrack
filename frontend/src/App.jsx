@@ -10,7 +10,7 @@ import { AccountLayout } from "./account/AccountLayout.jsx";
 import { OverviewPage } from "./account/OverviewPage.jsx";
 import { SubscriptionsPage } from "./account/SubscriptionsPage.jsx";
 import { TaxObligationsPage } from "./account/TaxObligationsPage.jsx";
-import { TaxGuidePage } from "./account/TaxGuidePage.jsx";
+import { TipsPage } from "./account/TipsPage.jsx";
 import { SettingsPage } from "./account/SettingsPage.jsx";
 import { AdminUsersPage } from "./admin/AdminUsersPage.jsx";
 import { AdminSettingsPage } from "./admin/AdminSettingsPage.jsx";
@@ -169,7 +169,7 @@ export default function App() {
           <Route index element={isAdmin ? <Navigate to="/admin/users" replace /> : <OverviewPage auth={auth} />} />
           <Route path="subscriptions" element={isAdmin ? <Navigate to="/admin/users" replace /> : <SubscriptionsPage auth={auth} />} />
           <Route path="taxes" element={isAdmin ? <Navigate to="/admin/users" replace /> : <TaxObligationsPage auth={auth} />} />
-          <Route path="tax-guide" element={isAdmin ? <Navigate to="/admin/users" replace /> : <TaxGuidePage />} />
+          <Route path="tips" element={isAdmin ? <Navigate to="/admin/users" replace /> : <TipsPage auth={auth} />} />
           <Route path="settings" element={isAdmin
             ? <AdminSettingsPage auth={auth} onLogout={handleLogout} />
             : <SettingsPage auth={auth} onLogout={handleLogout} />} />

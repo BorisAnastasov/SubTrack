@@ -7,7 +7,7 @@ const links = [
   { to: "/", label: "Overview", end: true },
   { to: "/subscriptions", label: "Subscriptions" },
   { to: "/taxes", label: "Tax obligations" },
-  { to: "/tax-guide", label: "Tips" },
+  { to: "/tips", label: "Tips" },
 ];
 
 export function NavBar({ auth, theme, onToggleTheme }) {
