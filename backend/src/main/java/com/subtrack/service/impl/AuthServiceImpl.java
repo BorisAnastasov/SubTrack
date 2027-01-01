@@ -14,7 +14,6 @@ import com.subtrack.entity.User;
 import com.subtrack.exception.auth.AuthException;
 import com.subtrack.exception.role.RoleNotFoundException;
 import com.subtrack.exception.user.EmailAlreadyTakenException;
-import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.EmailVerificationTokenRepository;
 import com.subtrack.repository.RoleRepository;
 import com.subtrack.repository.UserRepository;
@@ -36,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 @Service
@@ -56,15 +56,16 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
-            throw new EmailAlreadyTakenException(request.email() + " is already taken.");
+        String email = normalizeEmail(request.email());
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new EmailAlreadyTakenException(email + " is already taken.");
         }
 
         Role userRole = roleRepository.findByName(RoleConstants.ROLE_USER)
                 .orElseThrow(() -> new RoleNotFoundException(MessageConstants.ERROR_ROLE_NOT_FOUND));
 
         User user = new User();
-        user.setEmail(request.email());
+        user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setRoles(new HashSet<>(Set.of(userRole)));
         user.setPremium(false);
@@ -99,9 +100,11 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void resendVerificationEmail(ResendVerificationRequest request) {
-        User user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new UserNotFoundException(
-                        MessageConstants.ERROR_USER_EMAIL_NOT_FOUND + request.email()));
+        String email = normalizeEmail(request.email());
+        User user = userRepository.findByEmailIgnoreCase(email).orElse(null);
+        if (user == null) {
+            return;
+        }
 
         if (user.isVerified()) {
             throw new AuthException(
@@ -145,16 +148,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        User existingUser = userRepository.findByEmail(request.email())
+        User existingUser = userRepository.findByEmailIgnoreCase(normalizeEmail(request.email()))
                 .orElseThrow(() -> new AuthException(
                         HttpStatus.UNAUTHORIZED, MessageConstants.ERROR_INVALID_CREDENTIALS));
         if (!existingUser.isVerified()) {
-            if (verificationTokenRepository.existsByUserId(existingUser.getId())) {
-                throw new AuthException(
-                        HttpStatus.FORBIDDEN, MessageConstants.ERROR_EMAIL_NOT_VERIFIED);
-            }
-            existingUser.setVerified(true);
-            userRepository.save(existingUser);
+            throw new AuthException(
+                    HttpStatus.FORBIDDEN, MessageConstants.ERROR_EMAIL_NOT_VERIFIED);
         }
 
         authenticationManager.authenticate(
@@ -188,5 +187,9 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public void logout(Long userId) {
         refreshTokenService.deleteByUserId(userId);
+    }
+
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 }

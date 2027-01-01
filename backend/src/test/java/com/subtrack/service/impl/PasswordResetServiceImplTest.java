@@ -5,7 +5,6 @@ import com.subtrack.dto.request.ResetPasswordRequest;
 import com.subtrack.entity.PasswordResetToken;
 import com.subtrack.entity.User;
 import com.subtrack.exception.auth.AuthException;
-import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.PasswordResetTokenRepository;
 import com.subtrack.repository.UserRepository;
 import com.subtrack.security.TokenGenerator;
@@ -57,7 +56,7 @@ class PasswordResetServiceImplTest {
         User user = createUser();
         ForgotPasswordRequest request =
                 new ForgotPasswordRequest("sample@gmail.com");
-        when(userRepository.findByEmail(request.email()))
+        when(userRepository.findByEmailIgnoreCase(request.email()))
                 .thenReturn(Optional.of(user));
         when(passwordResetTokenRepository.findByUserId(user.getId()))
                 .thenReturn(Optional.empty());
@@ -83,7 +82,7 @@ class PasswordResetServiceImplTest {
         existingToken.setUser(user);
         ForgotPasswordRequest request =
                 new ForgotPasswordRequest("sample@gmail.com");
-        when(userRepository.findByEmail(request.email()))
+        when(userRepository.findByEmailIgnoreCase(request.email()))
                 .thenReturn(Optional.of(user));
         when(passwordResetTokenRepository.findByUserId(user.getId()))
                 .thenReturn(Optional.of(existingToken));
@@ -100,15 +99,13 @@ class PasswordResetServiceImplTest {
     }
 
     @Test
-    void testForgotPasswordUserNotFoundThrows() {
+    void testForgotPasswordUserNotFoundIsIgnored() {
         ForgotPasswordRequest request =
                 new ForgotPasswordRequest("missing@gmail.com");
-        when(userRepository.findByEmail(request.email()))
+        when(userRepository.findByEmailIgnoreCase(request.email()))
                 .thenReturn(Optional.empty());
 
-        assertThrows(
-                UserNotFoundException.class,
-                () -> passwordResetService.forgotPassword(request));
+        passwordResetService.forgotPassword(request);
 
         verify(passwordResetTokenRepository, never())
                 .save(org.mockito.ArgumentMatchers.any(PasswordResetToken.class));

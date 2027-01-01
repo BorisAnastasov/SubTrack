@@ -14,6 +14,8 @@ import com.subtrack.entity.SubscriptionStatusChange;
 import com.subtrack.entity.User;
 import com.subtrack.entity.enums.BillingCycle;
 import com.subtrack.entity.enums.SubscriptionStatus;
+import com.subtrack.exception.validation.DateRangeInvalidException;
+import com.subtrack.exception.validation.InvalidUpcomingDaysException;
 import com.subtrack.exception.category.CategoryNotFoundException;
 import com.subtrack.exception.sub.SubscriptionNotFoundException;
 import com.subtrack.exception.user.UserNotFoundException;
@@ -153,14 +155,14 @@ class SubscriptionServiceImplTest {
                 LocalDate.now().plusDays(10), LocalDate.now(), null, null);
 
         assertThrows(
-                org.springframework.web.server.ResponseStatusException.class,
+                DateRangeInvalidException.class,
                 () -> subscriptionService.searchSubscriptions(request));
     }
 
     @Test
     void testGetUpcomingSubscriptionsInvalidDaysThrows() {
         assertThrows(
-                org.springframework.web.server.ResponseStatusException.class,
+                InvalidUpcomingDaysException.class,
                 () -> subscriptionService.getUpcomingSubscriptions(42L, 14));
     }
 

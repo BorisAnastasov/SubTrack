@@ -5,7 +5,6 @@ import com.subtrack.dto.request.ResetPasswordRequest;
 import com.subtrack.entity.PasswordResetToken;
 import com.subtrack.entity.User;
 import com.subtrack.exception.auth.AuthException;
-import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.PasswordResetTokenRepository;
 import com.subtrack.repository.UserRepository;
 import com.subtrack.security.TokenGenerator;
@@ -19,10 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import static com.subtrack.constant.MessageConstants.ERROR_RESET_PASSWORD_TOKEN_EXPIRED;
 import static com.subtrack.constant.MessageConstants.ERROR_RESET_PASSWORD_TOKEN_INVALID;
-import static com.subtrack.constant.MessageConstants.ERROR_USER_EMAIL_NOT_FOUND;
 
 @Service
 @RequiredArgsConstructor
@@ -38,8 +37,11 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     @Override
     @Transactional
     public void forgotPassword(ForgotPasswordRequest request) {
-        User user = userRepository.findByEmail(request.email())
-                .orElseThrow(()-> new UserNotFoundException(ERROR_USER_EMAIL_NOT_FOUND + request.email()));
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmailIgnoreCase(email).orElse(null);
+        if (user == null) {
+            return;
+        }
 
         passwordResetTokenRepository.findByUserId(user.getId())
                 .ifPresent(existingToken -> {

@@ -1,12 +1,15 @@
 package com.subtrack.exception.sub;
 
-public class SubscriptionNotFoundException extends RuntimeException {
+import com.subtrack.exception.ApiException;
+import org.springframework.http.HttpStatus;
+
+public class SubscriptionNotFoundException extends ApiException {
 
     public SubscriptionNotFoundException(String message) {
-        super(message);
+        super(HttpStatus.NOT_FOUND, "SUBSCRIPTION_NOT_FOUND", message);
     }
 
     public SubscriptionNotFoundException(String message, Throwable cause) {
-        super(message, cause);
+        super(HttpStatus.NOT_FOUND, "SUBSCRIPTION_NOT_FOUND", message, cause);
     }
 }

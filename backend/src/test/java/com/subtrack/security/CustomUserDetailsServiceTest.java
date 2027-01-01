@@ -36,7 +36,7 @@ class CustomUserDetailsServiceTest {
         user.setEmail("person@example.com");
         user.setPasswordHash("encoded-password");
         user.setRoles(new HashSet<>(Set.of(new Role(1L, RoleConstants.ROLE_USER))));
-        when(userRepository.findByEmail("person@example.com"))
+        when(userRepository.findByEmailIgnoreCase("person@example.com"))
                 .thenReturn(Optional.of(user));
 
         CustomUserDetails details = (CustomUserDetails)
@@ -51,7 +51,7 @@ class CustomUserDetailsServiceTest {
 
     @Test
     void testLoadUserByUsernameNotFoundThrows() {
-        when(userRepository.findByEmail("missing@example.com"))
+        when(userRepository.findByEmailIgnoreCase("missing@example.com"))
                 .thenReturn(Optional.empty());
 
         UsernameNotFoundException exception = assertThrows(

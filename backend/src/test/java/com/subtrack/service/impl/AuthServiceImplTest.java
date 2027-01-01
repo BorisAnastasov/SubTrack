@@ -13,7 +13,6 @@ import com.subtrack.entity.User;
 import com.subtrack.exception.auth.AuthException;
 import com.subtrack.exception.role.RoleNotFoundException;
 import com.subtrack.exception.user.EmailAlreadyTakenException;
-import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.EmailVerificationTokenRepository;
 import com.subtrack.repository.RoleRepository;
 import com.subtrack.repository.UserRepository;
@@ -91,7 +90,7 @@ public class AuthServiceImplTest {
     void testRegisterEmailIsAlreadyTakenThrows() {
         String email = "sample@gmail.com";
         RegisterRequest request = new RegisterRequest(email, "password123");
-        when(userRepository.existsByEmail(email)).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCase(email)).thenReturn(true);
 
         assertThrows(EmailAlreadyTakenException.class,
                 () -> authService.register(request));
@@ -102,7 +101,7 @@ public class AuthServiceImplTest {
         String email = "sample@gmail.com";
         String token = "verification-token";
         RegisterRequest request = new RegisterRequest(email, "password123");
-        when(userRepository.existsByEmail(email)).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase(email)).thenReturn(false);
         when(roleRepository.findByName(RoleConstants.ROLE_USER)).thenReturn(Optional.of(userRole));
         when(passwordEncoder.encode(request.password())).thenReturn("encoded-password");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -130,7 +129,7 @@ public class AuthServiceImplTest {
     @Test
     void testRegisterUserRoleMissingThrows() {
         RegisterRequest request = new RegisterRequest("sample@gmail.com", "password123");
-        when(userRepository.existsByEmail(request.email())).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase(request.email())).thenReturn(false);
         when(roleRepository.findByName(RoleConstants.ROLE_USER)).thenReturn(Optional.empty());
 
         assertThrows(RoleNotFoundException.class,
@@ -177,11 +176,13 @@ public class AuthServiceImplTest {
     }
 
     @Test
-    void testResendVerificationEmailUserDoesNotExistThrows() {
+    void testResendVerificationEmailUserDoesNotExistIsIgnored() {
         ResendVerificationRequest request = new ResendVerificationRequest("missing@gmail.com");
-        when(userRepository.findByEmail(request.email())).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.empty());
 
-        assertThrows(UserNotFoundException.class, () -> authService.resendVerificationEmail(request));
+        authService.resendVerificationEmail(request);
+
+        verify(emailService, never()).sendVerificationEmail(any(), any());
     }
 
     @Test
@@ -189,7 +190,7 @@ public class AuthServiceImplTest {
         User user = createUser(true);
         user.setVerified(true);
         ResendVerificationRequest request = new ResendVerificationRequest(user.getEmail());
-        when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.of(user));
 
         assertThrows(AuthException.class, () -> authService.resendVerificationEmail(request));
 
@@ -200,7 +201,7 @@ public class AuthServiceImplTest {
     void testResendVerificationEmailSucceeds() {
         User user = createUser(false);
         ResendVerificationRequest request = new ResendVerificationRequest(user.getEmail());
-        when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.of(user));
         when(verificationTokenRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
         when(tokenGenerator.generateSafeToken()).thenReturn("new-token");
         when(tokenGenerator.hashToken("new-token")).thenReturn("hashed-token");
@@ -214,7 +215,7 @@ public class AuthServiceImplTest {
     @Test
     void testLoginUserDoesNotExistThrows() {
         LoginRequest request = new LoginRequest("missing@gmail.com", "password123");
-        when(userRepository.findByEmail(request.email())).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.empty());
 
         assertThrows(AuthException.class, () -> authService.login(request));
     }
@@ -223,9 +224,7 @@ public class AuthServiceImplTest {
     void testLoginWhenUnverifiedUserThrows() {
         User user = createUser(false);
         LoginRequest request = new LoginRequest(user.getEmail(), "password123");
-        when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(user));
-        when(verificationTokenRepository.existsByUserId(user.getId())).thenReturn(true);
-
+        when(userRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.of(user));
         assertThrows(AuthException.class, () -> authService.login(request));
 
         verify(authenticationManager, never()).authenticate(any());
@@ -235,7 +234,7 @@ public class AuthServiceImplTest {
     void testLoginSucceeds() {
         User user = createUser(true);
         LoginRequest request = new LoginRequest(user.getEmail(), "password123");
-        when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.of(user));
         when(jwtService.generateAccessToken(any())).thenReturn("access-token");
         when(refreshTokenService.createRefreshToken(user)).thenReturn("refresh-token");
 

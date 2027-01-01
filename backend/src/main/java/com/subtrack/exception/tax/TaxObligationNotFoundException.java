@@ -1,12 +1,15 @@
 package com.subtrack.exception.tax;
 
-public class TaxObligationNotFoundException extends RuntimeException {
+import com.subtrack.exception.ApiException;
+import org.springframework.http.HttpStatus;
+
+public class TaxObligationNotFoundException extends ApiException {
 
     public TaxObligationNotFoundException(String message) {
-        super(message);
+        super(HttpStatus.NOT_FOUND, "TAX_OBLIGATION_NOT_FOUND", message);
     }
 
     public TaxObligationNotFoundException(String message, Throwable cause) {
-        super(message, cause);
+        super(HttpStatus.NOT_FOUND, "TAX_OBLIGATION_NOT_FOUND", message, cause);
     }
 }

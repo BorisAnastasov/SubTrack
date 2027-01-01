@@ -2,6 +2,8 @@ package com.subtrack.service.impl;
 
 import com.subtrack.constant.DbConstants;
 import com.subtrack.constant.MessageConstants;
+import com.subtrack.exception.validation.DateRangeInvalidException;
+import com.subtrack.exception.validation.InvalidUpcomingDaysException;
 import com.subtrack.dto.enums.DirectionSortBy;
 import com.subtrack.dto.enums.SubscriptionSortBy;
 import com.subtrack.dto.request.CreateSubscriptionRequest;
@@ -29,10 +31,8 @@ import com.subtrack.repository.UserRepository;
 import com.subtrack.service.ExchangeRateService;
 import com.subtrack.service.SubscriptionService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -64,7 +64,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     @Transactional(readOnly = true)
     public List<SubscriptionResponse> searchSubscriptions(SubscriptionFilterRequest request) {
         if (request.fromDate() != null && request.toDate() != null && request.fromDate().isAfter(request.toDate())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MessageConstants.ERROR_DATE_RANGE_INVALID);
+            throw new DateRangeInvalidException(MessageConstants.ERROR_DATE_RANGE_INVALID);
         }
 
         Comparator<Subscription> comparator = subscriptionComparator(request.subscriptionSortBy(),
@@ -92,8 +92,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     @Transactional(readOnly = true)
     public List<SubscriptionResponse> getUpcomingSubscriptions(Long userId, int days) {
         if (days != WEEK_DAYS && days != MONTH_DAYS && days != THREE_MONTHS_DAYS) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, MessageConstants.ERROR_SUBSCRIPTION_UPCOMING_DAYS_INVALID);
+            throw new InvalidUpcomingDaysException(MessageConstants.ERROR_SUBSCRIPTION_UPCOMING_DAYS_INVALID);
         }
         SubscriptionFilterRequest request = new SubscriptionFilterRequest(userId, days);
 
@@ -140,7 +139,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                     .append(csvValue(item.getStartDate() == null ? null : item.getStartDate().toString())).append(',')
                     .append(csvValue(item.getNextBillingDate().toString())).append(',')
                     .append(csvValue(item.getPaymentMethod())).append(',')
-                    .append(csvValue(item.getCategory().getName())).append(',')
+                    .append(csvValue(item.getCategory() == null ? null : item.getCategory().getName())).append(',')
                     .append(csvValue(item.getStatus().name())).append(',')
                     .append(csvValue(item.getNotes())).append('\n');
         }
@@ -425,6 +424,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private String csvValue(String value) {
         if (value == null) {
             return "";
+        }
+        if (!value.isEmpty() && "=+-@".indexOf(value.charAt(0)) >= 0) {
+            value = "'" + value;
         }
         return "\"" + value.replace("\"", "\"\"") + "\"";
     }

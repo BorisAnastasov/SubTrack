@@ -5,8 +5,11 @@ import com.subtrack.dto.request.AdminCreateUserRequest;
 import com.subtrack.entity.Role;
 import com.subtrack.entity.Subscription;
 import com.subtrack.entity.User;
-import com.subtrack.exception.auth.AuthException;
+import com.subtrack.exception.role.RoleNotFoundException;
+import com.subtrack.exception.user.EmailAlreadyTakenException;
+import com.subtrack.exception.user.LastAdminCannotBeDeletedException;
 import com.subtrack.exception.user.UserNotFoundException;
+import com.subtrack.exception.validation.DateRangeInvalidException;
 import com.subtrack.repository.CategoryRepository;
 import com.subtrack.repository.EmailVerificationTokenRepository;
 import com.subtrack.repository.PasswordResetTokenRepository;
@@ -34,7 +37,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -157,7 +159,7 @@ class AdminUserServiceImplTest {
     void testGetUsersReversedDateRangeThrows() {
         var pageable = PageRequest.of(0, 10);
 
-        assertThrows(ResponseStatusException.class, () -> adminUserService.getUsers(
+        assertThrows(DateRangeInvalidException.class, () -> adminUserService.getUsers(
                 "", LocalDate.of(2026, 1, 20), LocalDate.of(2026, 1, 10), pageable));
 
         verify(userRepository, never()).findAll(
@@ -191,7 +193,7 @@ class AdminUserServiceImplTest {
     void testCreateUserAlreadyExistsThrows() {
         when(userRepository.existsByEmailIgnoreCase("person@example.com")).thenReturn(true);
 
-        assertThrows(AuthException.class, () -> adminUserService.createUser(
+        assertThrows(EmailAlreadyTakenException.class, () -> adminUserService.createUser(
                 new AdminCreateUserRequest(" Person@Example.com ", "password123")));
 
         verify(roleRepository, never()).findByName(RoleConstants.ROLE_USER);
@@ -203,7 +205,7 @@ class AdminUserServiceImplTest {
         when(userRepository.existsByEmailIgnoreCase("person@example.com")).thenReturn(false);
         when(roleRepository.findByName(RoleConstants.ROLE_USER)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalStateException.class, () -> adminUserService.createUser(
+        assertThrows(RoleNotFoundException.class, () -> adminUserService.createUser(
                 new AdminCreateUserRequest("person@example.com", "password123")));
 
         verify(userRepository, never()).save(any(User.class));
@@ -245,8 +247,8 @@ class AdminUserServiceImplTest {
         when(userRepository.findById(5L)).thenReturn(Optional.of(admin));
         when(userRepository.countByRolesName(RoleConstants.ROLE_ADMIN)).thenReturn(1L);
 
-        assertThrows(AuthException.class, () -> adminUserService.deleteUser(5L, 5L));
-        assertThrows(AuthException.class, () -> adminUserService.deleteUser(5L, 10L));
+        assertThrows(LastAdminCannotBeDeletedException.class, () -> adminUserService.deleteUser(5L, 5L));
+        assertThrows(LastAdminCannotBeDeletedException.class, () -> adminUserService.deleteUser(5L, 10L));
         verify(subscriptionRepository, never()).deleteByUserId(anyLong());
         verify(userRepository, never()).delete(any(User.class));
     }

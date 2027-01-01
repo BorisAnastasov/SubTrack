@@ -1,23 +1,16 @@
 package com.subtrack.exception.auth;
 
+import com.subtrack.exception.ApiException;
 import org.springframework.http.HttpStatus;
 
-public class AuthException extends RuntimeException {
-
-    private final HttpStatus status;
+public class AuthException extends ApiException {
 
     public AuthException(HttpStatus status, String message) {
-        super(message);
-        this.status = status;
+        super(status, status.name(), message);
     }
 
     public AuthException(HttpStatus status, String message, Throwable cause) {
-        super(message, cause);
-        this.status = status;
-    }
-
-    public HttpStatus getStatus() {
-        return status;
+        super(status, status.name(), message, cause);
     }
 
 }

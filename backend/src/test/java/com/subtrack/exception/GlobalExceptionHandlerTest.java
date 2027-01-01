@@ -1,10 +1,15 @@
 package com.subtrack.exception;
 
 import com.subtrack.exception.auth.AuthException;
+import com.subtrack.exception.exchange.ExchangeRateProviderException;
+import com.subtrack.exception.user.LastAdminCannotBeDeletedException;
+import com.subtrack.exception.validation.DateRangeInvalidException;
 import com.subtrack.exception.category.CategoryNotFoundException;
 import com.subtrack.exception.sub.SubscriptionNotFoundException;
 import com.subtrack.exception.tax.TaxObligationNotFoundException;
 import com.subtrack.exception.user.UserNotFoundException;
+import com.subtrack.exception.user.EmailAlreadyTakenException;
+import com.subtrack.exception.role.RoleNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +29,7 @@ class GlobalExceptionHandlerTest {
         MockHttpServletRequest request = createRequest("/api/test");
 
         ResponseEntity<ErrorResponse> response =
-                exceptionHandler.handleUserNotFound(
+                exceptionHandler.handleApiException(
                         new UserNotFoundException("User missing"), request);
 
         assertError(response, HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User missing");
@@ -35,7 +40,7 @@ class GlobalExceptionHandlerTest {
         MockHttpServletRequest request = createRequest("/api/subscriptions/5");
 
         ResponseEntity<ErrorResponse> response =
-                exceptionHandler.handleSubscriptionNotFound(
+                exceptionHandler.handleApiException(
                         new SubscriptionNotFoundException("Subscription missing"),
                         request);
 
@@ -51,7 +56,7 @@ class GlobalExceptionHandlerTest {
         MockHttpServletRequest request = createRequest("/api/categories/5");
 
         ResponseEntity<ErrorResponse> response =
-                exceptionHandler.handleCategoryNotFound(
+                exceptionHandler.handleApiException(
                         new CategoryNotFoundException("Category missing"), request);
 
         assertError(
@@ -66,7 +71,7 @@ class GlobalExceptionHandlerTest {
         MockHttpServletRequest request = createRequest("/api/taxes/5");
 
         ResponseEntity<ErrorResponse> response =
-                exceptionHandler.handleTaxObligationNotFound(
+                exceptionHandler.handleApiException(
                         new TaxObligationNotFoundException("Tax missing"), request);
 
         assertError(
@@ -81,7 +86,7 @@ class GlobalExceptionHandlerTest {
         MockHttpServletRequest request = createRequest("/api/auth/login");
 
         ResponseEntity<ErrorResponse> response =
-                exceptionHandler.handleAuthException(
+                exceptionHandler.handleApiException(
                         new AuthException(
                                 HttpStatus.BAD_REQUEST,
                                 "Invalid credentials"),
@@ -92,6 +97,44 @@ class GlobalExceptionHandlerTest {
                 HttpStatus.BAD_REQUEST,
                 "BAD_REQUEST",
                 "Invalid credentials");
+    }
+
+    @Test
+    void testHandleConflictExceptionsReturnsConflictCodes() {
+        MockHttpServletRequest request = createRequest("/api/admin/users");
+
+        ResponseEntity<ErrorResponse> duplicateEmail = exceptionHandler.handleApiException(
+                new EmailAlreadyTakenException("Email is already taken"), request);
+        ResponseEntity<ErrorResponse> lastAdmin = exceptionHandler.handleApiException(
+                new LastAdminCannotBeDeletedException("The last admin account cannot be deleted"), request);
+
+        assertError(duplicateEmail, HttpStatus.CONFLICT, "EMAIL_ALREADY_TAKEN", "Email is already taken");
+        assertError(lastAdmin, HttpStatus.CONFLICT, "LAST_ADMIN_CANNOT_BE_DELETED",
+                "The last admin account cannot be deleted");
+    }
+
+    @Test
+    void testHandleDomainClientAndProviderErrors() {
+        MockHttpServletRequest request = createRequest("/api/subscriptions/query");
+
+        assertError(exceptionHandler.handleApiException(
+                        new DateRangeInvalidException("Invalid range"), request),
+                HttpStatus.BAD_REQUEST, "INVALID_DATE_RANGE", "Invalid range");
+        assertError(exceptionHandler.handleApiException(
+                        new ExchangeRateProviderException(HttpStatus.BAD_GATEWAY, "Provider returned invalid data"),
+                        request),
+                HttpStatus.BAD_GATEWAY, "EXCHANGE_RATE_PROVIDER_ERROR", "Provider returned invalid data");
+    }
+
+    @Test
+    void testHandleMissingRoleAsInternalConfigurationError() {
+        MockHttpServletRequest request = createRequest("/api/auth/register");
+
+        ResponseEntity<ErrorResponse> response = exceptionHandler.handleRoleNotFound(
+                new RoleNotFoundException("Internal role detail"), request);
+
+        assertError(response, HttpStatus.INTERNAL_SERVER_ERROR, "ROLE_CONFIGURATION_ERROR",
+                "A required application role is not configured");
     }
 
     @Test

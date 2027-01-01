@@ -1,12 +1,15 @@
 package com.subtrack.exception.user;
 
-public class UserNotFoundException extends RuntimeException {
+import com.subtrack.exception.ApiException;
+import org.springframework.http.HttpStatus;
+
+public class UserNotFoundException extends ApiException {
 
     public UserNotFoundException(String message) {
-        super(message);
+        super(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", message);
     }
 
     public UserNotFoundException(String message, Throwable cause) {
-        super(message, cause);
+        super(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", message, cause);
     }
 }

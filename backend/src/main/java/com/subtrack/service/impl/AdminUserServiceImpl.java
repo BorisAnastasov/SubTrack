@@ -7,7 +7,10 @@ import com.subtrack.dto.response.AdminUserResponse;
 import com.subtrack.entity.Role;
 import com.subtrack.entity.Subscription;
 import com.subtrack.entity.User;
-import com.subtrack.exception.auth.AuthException;
+import com.subtrack.exception.role.RoleNotFoundException;
+import com.subtrack.exception.user.LastAdminCannotBeDeletedException;
+import com.subtrack.exception.user.EmailAlreadyTakenException;
+import com.subtrack.exception.validation.DateRangeInvalidException;
 import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.CategoryRepository;
 import com.subtrack.repository.EmailVerificationTokenRepository;
@@ -25,11 +28,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -59,7 +60,7 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Transactional(readOnly = true)
     public Page<AdminUserResponse> getUsers(String search, LocalDate fromDate, LocalDate toDate, Pageable pageable) {
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "From date must be on or before to date");
+            throw new DateRangeInvalidException("From date must be on or before to date");
         }
         String normalizedSearch = search == null ? "" : search.trim();
         LocalDateTime start = fromDate == null ? null : fromDate.atStartOfDay();
@@ -87,11 +88,11 @@ public class AdminUserServiceImpl implements AdminUserService {
     public AdminUserResponse createUser(AdminCreateUserRequest request) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new AuthException(HttpStatus.CONFLICT, MessageConstants.ERROR_EMAIL_ALREADY_TAKEN);
+            throw new EmailAlreadyTakenException(MessageConstants.ERROR_EMAIL_ALREADY_TAKEN);
         }
 
         Role userRole = roleRepository.findByName(RoleConstants.ROLE_USER)
-                .orElseThrow(() -> new IllegalStateException(MessageConstants.ERROR_ROLE_NOT_FOUND));
+                .orElseThrow(() -> new RoleNotFoundException(MessageConstants.ERROR_ROLE_NOT_FOUND));
         User user = new User();
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
@@ -110,7 +111,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         boolean isAdmin = user.getRoles().stream()
                 .anyMatch(role -> RoleConstants.ROLE_ADMIN.equals(role.getName()));
         if (isAdmin && userRepository.countByRolesName(RoleConstants.ROLE_ADMIN) <= 1) {
-            throw new AuthException(HttpStatus.CONFLICT, "The last admin account cannot be deleted");
+            throw new LastAdminCannotBeDeletedException("The last admin account cannot be deleted");
         }
 
         List<Subscription> subscriptions = subscriptionRepository.findByUserId(userId);

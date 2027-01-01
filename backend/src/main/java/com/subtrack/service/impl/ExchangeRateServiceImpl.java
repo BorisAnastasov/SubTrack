@@ -3,6 +3,9 @@ package com.subtrack.service.impl;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.subtrack.dto.response.CurrencyConversionResponse;
 import com.subtrack.dto.response.ExchangeRatesResponse;
+import com.subtrack.exception.exchange.ExchangeRateNotFoundException;
+import com.subtrack.exception.exchange.ExchangeRateProviderException;
+import com.subtrack.exception.exchange.InvalidExchangeRequestException;
 import com.subtrack.service.ExchangeRateService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,7 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -71,7 +73,7 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
     @Override
     public CurrencyConversionResponse convert(BigDecimal amount, String fromCurrency, String toCurrency) {
         if (amount == null || amount.signum() < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "amount must be zero or greater");
+            throw new InvalidExchangeRequestException("amount must be zero or greater");
         }
         String from = normalizeCurrency(fromCurrency);
         String to = normalizeCurrency(toCurrency);
@@ -109,7 +111,7 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
     private BigDecimal getRate(CachedRates rates, String providerCurrency, String targetCurrency, String from) {
         Double rate = rates.rates().get(providerCurrency);
         if (rate == null || rate == 0.0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+            throw new ExchangeRateNotFoundException(
                     "No exchange rate available from " + from + " to " + targetCurrency);
         }
         return BigDecimal.valueOf(rate);
@@ -153,7 +155,7 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
             if (response == null || !"success".equals(response.result()) || response.rates() == null
                     || response.rates().isEmpty() || response.timeLastUpdateUnix() == null
                     || response.timeLastUpdateUnix() <= 0 || !baseCurrency.equals(response.baseCode())) {
-                throw new ResponseStatusException(
+                throw new ExchangeRateProviderException(
                         HttpStatus.BAD_GATEWAY, "Exchange rate provider returned invalid data");
             }
             LocalDate rateDate = Instant.ofEpochSecond(response.timeLastUpdateUnix())
@@ -169,18 +171,18 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
             }
             return fresh;
         } catch (RestClientException exception) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Exchange rate provider is unavailable", exception);
+            throw new ExchangeRateProviderException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "Exchange rate provider is unavailable", exception);
         }
     }
 
     private String normalizeCurrency(String currency) {
         if (currency == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Currency is required");
+            throw new InvalidExchangeRequestException("Currency is required");
         }
         String normalized = currency.trim().toUpperCase(Locale.ROOT);
         if (!CURRENCY_CODE.matcher(normalized).matches()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Currency must be a three-letter code");
+            throw new InvalidExchangeRequestException("Currency must be a three-letter code");
         }
         return normalized;
     }

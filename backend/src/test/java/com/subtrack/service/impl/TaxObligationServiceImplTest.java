@@ -9,6 +9,8 @@ import com.subtrack.dto.enums.DirectionSortBy;
 import com.subtrack.dto.enums.TaxObligationSortBy;
 import com.subtrack.entity.TaxObligation;
 import com.subtrack.entity.User;
+import com.subtrack.exception.validation.DateRangeInvalidException;
+import com.subtrack.exception.validation.InvalidUpcomingDaysException;
 import com.subtrack.exception.tax.TaxObligationNotFoundException;
 import com.subtrack.exception.user.UserNotFoundException;
 import com.subtrack.repository.TaxObligationRepository;
@@ -92,14 +94,14 @@ class TaxObligationServiceImplTest {
                 LocalDate.now().plusDays(10), LocalDate.now(), null, null);
 
         assertThrows(
-                org.springframework.web.server.ResponseStatusException.class,
+                DateRangeInvalidException.class,
                 () -> taxObligationService.searchTaxObligations(request));
     }
 
     @Test
     void testGetUpcomingTaxObligationsInvalidDaysThrows() {
         assertThrows(
-                org.springframework.web.server.ResponseStatusException.class,
+                InvalidUpcomingDaysException.class,
                 () -> taxObligationService.getUpcomingTaxObligations(42L, 366));
     }
 

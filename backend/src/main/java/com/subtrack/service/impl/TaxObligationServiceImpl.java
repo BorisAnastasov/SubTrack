@@ -1,6 +1,8 @@
 package com.subtrack.service.impl;
 
 import com.subtrack.constant.MessageConstants;
+import com.subtrack.exception.validation.DateRangeInvalidException;
+import com.subtrack.exception.validation.InvalidUpcomingDaysException;
 import com.subtrack.dto.enums.DirectionSortBy;
 import com.subtrack.dto.enums.TaxObligationSortBy;
 import com.subtrack.dto.request.CreateTaxObligationRequest;
@@ -16,10 +18,8 @@ import com.subtrack.repository.TaxObligationRepository;
 import com.subtrack.repository.UserRepository;
 import com.subtrack.service.TaxObligationService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -42,7 +42,7 @@ public class TaxObligationServiceImpl implements TaxObligationService {
     public List<TaxObligationResponse> searchTaxObligations(TaxObligationFilterRequest request) {
         if (request.fromDate() != null && request.toDate() != null
                 && request.fromDate().isAfter(request.toDate())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MessageConstants.ERROR_DATE_RANGE_INVALID);
+            throw new DateRangeInvalidException(MessageConstants.ERROR_DATE_RANGE_INVALID);
         }
 
         String searchTerm = request.searchTerm() == null
@@ -64,8 +64,7 @@ public class TaxObligationServiceImpl implements TaxObligationService {
     @Transactional(readOnly = true)
     public List<TaxObligationResponse> getUpcomingTaxObligations(Long userId, int days) {
         if (days < 1 || days > DAYS_IN_YEAR) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, MessageConstants.ERROR_UPCOMING_DAYS_RANGE_INVALID);
+            throw new InvalidUpcomingDaysException(MessageConstants.ERROR_UPCOMING_DAYS_RANGE_INVALID);
         }
         return searchTaxObligations(new TaxObligationFilterRequest(userId, days));
     }
@@ -206,6 +205,12 @@ public class TaxObligationServiceImpl implements TaxObligationService {
     }
 
     private String csvValue(String value) {
-        return value == null ? "" : "\"" + value.replace("\"", "\"\"") + "\"";
+        if (value == null) {
+            return "";
+        }
+        if (!value.isEmpty() && "=+-@".indexOf(value.charAt(0)) >= 0) {
+            value = "'" + value;
+        }
+        return "\"" + value.replace("\"", "\"\"") + "\"";
     }
 }

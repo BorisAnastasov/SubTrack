@@ -2,6 +2,9 @@ package com.subtrack.service.impl;
 
 import com.subtrack.dto.response.CurrencyConversionResponse;
 import com.subtrack.dto.response.ExchangeRatesResponse;
+import com.subtrack.exception.exchange.ExchangeRateNotFoundException;
+import com.subtrack.exception.exchange.ExchangeRateProviderException;
+import com.subtrack.exception.exchange.InvalidExchangeRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,7 +18,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.ObjectMapper;
 
@@ -74,7 +76,8 @@ class ExchangeRateServiceImplTest {
         mockServer.expect(requestTo(
                         "https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withSuccess(
-                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,\"rates\":{\"USD\":1.10,\"GBP\":0.85,\"BMD\":1.06509}}",
+                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,"
+                                + "\"rates\":{\"USD\":1.10,\"GBP\":0.85,\"BMD\":1.06509}}",
                         MediaType.APPLICATION_JSON));
 
         ExchangeRatesResponse response = exchangeRateService.getRates("EUR");
@@ -96,7 +99,8 @@ class ExchangeRateServiceImplTest {
         mockServer.expect(requestTo(
                         "https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withSuccess(
-                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,\"rates\":{\"USD\":1.10}}",
+                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,"
+                                + "\"rates\":{\"USD\":1.10}}",
                         MediaType.APPLICATION_JSON));
 
         ExchangeRatesResponse response = exchangeRateService.getRates("EUR");
@@ -112,7 +116,8 @@ class ExchangeRateServiceImplTest {
         mockServer.expect(requestTo(
                         "https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withSuccess(
-                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,\"rates\":{\"USD\":1.10}}",
+                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,"
+                                + "\"rates\":{\"USD\":1.10}}",
                         MediaType.APPLICATION_JSON));
 
         ExchangeRatesResponse response = exchangeRateService.getRates("EUR");
@@ -137,22 +142,22 @@ class ExchangeRateServiceImplTest {
 
     @Test
     void testGetRatesWithInvalidCurrencyThrows() {
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        InvalidExchangeRequestException exception = assertThrows(
+                InvalidExchangeRequestException.class,
                 () -> exchangeRateService.getRates("EU"));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertEquals("Currency must be a three-letter code", exception.getReason());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("Currency must be a three-letter code", exception.getMessage());
     }
 
     @Test
     void testGetRatesWithNullCurrencyThrows() {
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        InvalidExchangeRequestException exception = assertThrows(
+                InvalidExchangeRequestException.class,
                 () -> exchangeRateService.getRates(null));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertEquals("Currency is required", exception.getReason());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("Currency is required", exception.getMessage());
     }
 
     @Test
@@ -160,15 +165,16 @@ class ExchangeRateServiceImplTest {
         mockServer.expect(requestTo(
                         "https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withSuccess(
-                        "{\"result\":\"success\",\"base_code\":\"USD\",\"time_last_update_unix\":1768003200,\"rates\":{\"GBP\":0.85}}",
+                        "{\"result\":\"success\",\"base_code\":\"USD\",\"time_last_update_unix\":1768003200,"
+                                + "\"rates\":{\"GBP\":0.85}}",
                         MediaType.APPLICATION_JSON));
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        ExchangeRateProviderException exception = assertThrows(
+                ExchangeRateProviderException.class,
                 () -> exchangeRateService.getRates("EUR"));
 
-        assertEquals(HttpStatus.BAD_GATEWAY, exception.getStatusCode());
-        assertEquals("Exchange rate provider returned invalid data", exception.getReason());
+        assertEquals(HttpStatus.BAD_GATEWAY, exception.getStatus());
+        assertEquals("Exchange rate provider returned invalid data", exception.getMessage());
         mockServer.verify();
     }
 
@@ -178,12 +184,12 @@ class ExchangeRateServiceImplTest {
                         "https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        ExchangeRateProviderException exception = assertThrows(
+                ExchangeRateProviderException.class,
                 () -> exchangeRateService.getRates("EUR"));
 
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exception.getStatusCode());
-        assertEquals("Exchange rate provider is unavailable", exception.getReason());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exception.getStatus());
+        assertEquals("Exchange rate provider is unavailable", exception.getMessage());
         mockServer.verify();
     }
 
@@ -191,7 +197,8 @@ class ExchangeRateServiceImplTest {
     void testConvertToBmdSucceedsFromProvider() {
         mockServer.expect(requestTo("https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withSuccess(
-                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,\"rates\":{\"BMD\":1.06509}}",
+                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,"
+                                + "\"rates\":{\"BMD\":1.06509}}",
                         MediaType.APPLICATION_JSON));
 
         CurrencyConversionResponse response = exchangeRateService.convert(
@@ -209,7 +216,8 @@ class ExchangeRateServiceImplTest {
                 "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
         mockServer.expect(requestTo("https://open.er-api.com/v6/latest/EUR"))
                 .andRespond(withSuccess(
-                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,\"rates\":{\"BMD\":1.06509}}",
+                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,"
+                                + "\"rates\":{\"BMD\":1.06509}}",
                         MediaType.APPLICATION_JSON));
 
         CurrencyConversionResponse response = exchangeRateService.convert(
@@ -275,46 +283,46 @@ class ExchangeRateServiceImplTest {
         when(valueOperations.get("exchange-rates:v2:EUR")).thenReturn(
                 "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        ExchangeRateNotFoundException exception = assertThrows(
+                ExchangeRateNotFoundException.class,
                 () -> exchangeRateService.convert(
                         new BigDecimal("100"), "EUR", "GBP"));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
         assertEquals(
                 "No exchange rate available from EUR to GBP",
-                exception.getReason());
+                exception.getMessage());
     }
 
     @Test
     void testConvertWithNegativeAmountThrows() {
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        InvalidExchangeRequestException exception = assertThrows(
+                InvalidExchangeRequestException.class,
                 () -> exchangeRateService.convert(
                         new BigDecimal("-1"), "EUR", "USD"));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertEquals("amount must be zero or greater", exception.getReason());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("amount must be zero or greater", exception.getMessage());
     }
 
     @Test
     void testConvertWithNullAmountThrows() {
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        InvalidExchangeRequestException exception = assertThrows(
+                InvalidExchangeRequestException.class,
                 () -> exchangeRateService.convert(null, "EUR", "USD"));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertEquals("amount must be zero or greater", exception.getReason());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("amount must be zero or greater", exception.getMessage());
     }
 
     @Test
     void testConvertWithInvalidCurrencyThrows() {
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        InvalidExchangeRequestException exception = assertThrows(
+                InvalidExchangeRequestException.class,
                 () -> exchangeRateService.convert(
                         new BigDecimal("100"), "EURO", "USD"));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        assertEquals("Currency must be a three-letter code", exception.getReason());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        assertEquals("Currency must be a three-letter code", exception.getMessage());
     }
 }

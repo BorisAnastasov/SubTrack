@@ -1,12 +1,15 @@
 package com.subtrack.exception.user;
 
-public class EmailAlreadyTakenException extends RuntimeException {
+import com.subtrack.exception.ApiException;
+import org.springframework.http.HttpStatus;
+
+public class EmailAlreadyTakenException extends ApiException {
 
     public EmailAlreadyTakenException(String message) {
-        super(message);
+        super(HttpStatus.CONFLICT, "EMAIL_ALREADY_TAKEN", message);
     }
 
     public EmailAlreadyTakenException(String message, Throwable cause) {
-        super(message, cause);
+        super(HttpStatus.CONFLICT, "EMAIL_ALREADY_TAKEN", message, cause);
     }
 }
