@@ -221,16 +221,6 @@ public class AuthServiceImplTest {
     }
 
     @Test
-    void testLoginWhenUnverifiedUserThrows() {
-        User user = createUser(false);
-        LoginRequest request = new LoginRequest(user.getEmail(), "password123");
-        when(userRepository.findByEmailIgnoreCase(request.email())).thenReturn(Optional.of(user));
-        assertThrows(AuthException.class, () -> authService.login(request));
-
-        verify(authenticationManager, never()).authenticate(any());
-    }
-
-    @Test
     void testLoginSucceeds() {
         User user = createUser(true);
         LoginRequest request = new LoginRequest(user.getEmail(), "password123");

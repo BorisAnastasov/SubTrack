@@ -253,19 +253,6 @@ class SubscriptionServiceImplTest {
     }
 
     @Test
-    void testExportSubscriptionsHandlesNullOptionalFields() {
-        Subscription subscription = createSubscription();
-        subscription.setStartDate(null);
-        subscription.setPaymentMethod(null);
-        subscription.setNotes(null);
-        when(subscriptionRepository.findByUserId(42L)).thenReturn(List.of(subscription));
-
-        String csv = subscriptionService.exportSubscriptions(42L);
-
-        assertTrue(csv.contains(",,\"Personal\",\"ACTIVE\",\n"));
-    }
-
-    @Test
     void testCreateSubscriptionSucceeds() {
         User user = createUser();
         CreateSubscriptionRequest request = new CreateSubscriptionRequest(

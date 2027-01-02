@@ -23,6 +23,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -93,8 +94,7 @@ class PasswordResetServiceImplTest {
 
         verify(passwordResetTokenRepository).delete(existingToken);
         verify(passwordResetTokenRepository).flush();
-        verify(passwordResetTokenRepository).save(org.mockito.ArgumentMatchers.any(
-                PasswordResetToken.class));
+        verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
         verify(emailService).sendPasswordResetEmail(user.getEmail(), "new-reset-token");
     }
 
@@ -108,10 +108,10 @@ class PasswordResetServiceImplTest {
         passwordResetService.forgotPassword(request);
 
         verify(passwordResetTokenRepository, never())
-                .save(org.mockito.ArgumentMatchers.any(PasswordResetToken.class));
+                .save(any(PasswordResetToken.class));
         verify(emailService, never()).sendPasswordResetEmail(
-                org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any());
+                any(),
+                any());
     }
 
     @Test
@@ -129,7 +129,7 @@ class PasswordResetServiceImplTest {
         assertEquals(
                 "Reset password link is invalid or already used",
                 exception.getMessage());
-        verify(userRepository, never()).save(org.mockito.ArgumentMatchers.any(User.class));
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test

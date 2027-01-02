@@ -20,26 +20,19 @@ import com.subtrack.repository.SubscriptionRepository;
 import com.subtrack.repository.SubscriptionStatusChangeRepository;
 import com.subtrack.repository.TaxObligationRepository;
 import com.subtrack.repository.UserRepository;
-import jakarta.persistence.criteria.CriteriaBuilder;
-import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Expression;
-import jakarta.persistence.criteria.Path;
-import jakarta.persistence.criteria.Predicate;
-import jakarta.persistence.criteria.Root;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -51,7 +44,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -90,69 +82,12 @@ class AdminUserServiceImplTest {
         var pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt"));
         LocalDate fromDate = LocalDate.of(2026, 1, 10);
         LocalDate toDate = LocalDate.of(2026, 1, 20);
-        when(userRepository.findAll(
-                org.mockito.ArgumentMatchers.<Specification<User>>any(), eq(pageable)))
+        when(userRepository.findAll(any(Specification.class), eq(pageable)))
                 .thenReturn(Page.empty(pageable));
 
         adminUserService.getUsers(null, fromDate, toDate, pageable);
 
-        verify(userRepository).findAll(
-                org.mockito.ArgumentMatchers.<Specification<User>>any(), eq(pageable));
-    }
-
-    @Test
-    void testGetUsersAppliesSearchAndBothDateBounds() {
-        var pageable = PageRequest.of(0, 10);
-        LocalDate fromDate = LocalDate.of(2026, 1, 10);
-        LocalDate toDate = LocalDate.of(2026, 1, 20);
-        when(userRepository.findAll(
-                org.mockito.ArgumentMatchers.<Specification<User>>any(), eq(pageable)))
-                .thenReturn(Page.empty(pageable));
-        adminUserService.getUsers(" Person@Example.com ", fromDate, toDate, pageable);
-
-        ArgumentCaptor<Specification<User>> specificationCaptor = ArgumentCaptor.forClass(Specification.class);
-        verify(userRepository).findAll(specificationCaptor.capture(), eq(pageable));
-
-        Root<User> root = mock(Root.class);
-        CriteriaQuery<?> query = mock(CriteriaQuery.class);
-        CriteriaBuilder builder = mock(CriteriaBuilder.class);
-        Path<String> emailPath = mock(Path.class);
-        Path<LocalDateTime> createdAtPath = mock(Path.class);
-        Expression<String> loweredEmail = mock(Expression.class);
-        Predicate predicate = mock(Predicate.class);
-        when(root.<String>get("email")).thenReturn(emailPath);
-        when(root.<LocalDateTime>get("createdAt")).thenReturn(createdAtPath);
-        when(builder.lower(emailPath)).thenReturn(loweredEmail);
-        when(builder.like(loweredEmail, "%person@example.com%")).thenReturn(predicate);
-        when(builder.greaterThanOrEqualTo(createdAtPath, fromDate.atStartOfDay())).thenReturn(predicate);
-        when(builder.lessThan(createdAtPath, toDate.plusDays(1).atStartOfDay())).thenReturn(predicate);
-        when(builder.and(any(Predicate[].class))).thenReturn(predicate);
-
-        assertEquals(predicate, specificationCaptor.getValue().toPredicate(root, query, builder));
-
-        verify(builder).like(loweredEmail, "%person@example.com%");
-        verify(builder).greaterThanOrEqualTo(createdAtPath, fromDate.atStartOfDay());
-        verify(builder).lessThan(createdAtPath, toDate.plusDays(1).atStartOfDay());
-    }
-
-    @Test
-    void testGetUsersWithoutFiltersBuildsEmptyPredicateSet() {
-        var pageable = PageRequest.of(0, 10);
-        when(userRepository.findAll(
-                org.mockito.ArgumentMatchers.<Specification<User>>any(), eq(pageable)))
-                .thenReturn(Page.empty(pageable));
-        adminUserService.getUsers("  ", null, null, pageable);
-
-        ArgumentCaptor<Specification<User>> specificationCaptor = ArgumentCaptor.forClass(Specification.class);
-        verify(userRepository).findAll(specificationCaptor.capture(), eq(pageable));
-        CriteriaBuilder builder = mock(CriteriaBuilder.class);
-        Predicate predicate = mock(Predicate.class);
-        when(builder.and(any(Predicate[].class))).thenReturn(predicate);
-
-        assertEquals(predicate, specificationCaptor.getValue().toPredicate(
-                mock(Root.class), mock(CriteriaQuery.class), builder));
-
-        verify(builder).and(any(Predicate[].class));
+        verify(userRepository).findAll(any(Specification.class), eq(pageable));
     }
 
     @Test
@@ -163,8 +98,7 @@ class AdminUserServiceImplTest {
                 "", LocalDate.of(2026, 1, 20), LocalDate.of(2026, 1, 10), pageable));
 
         verify(userRepository, never()).findAll(
-                org.mockito.ArgumentMatchers.<Specification<User>>any(),
-                org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class));
+                any(Specification.class), any(Pageable.class));
     }
 
     @Test

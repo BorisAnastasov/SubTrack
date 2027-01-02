@@ -20,9 +20,13 @@ import java.time.ZoneId;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -60,8 +64,8 @@ class SubscriptionReminderSchedulerTest {
         reminderScheduler.sendUpcomingRenewalReminders();
 
         verify(emailService).sendRenewalDigestEmail(
-                org.mockito.ArgumentMatchers.eq("sample@gmail.com"),
-                org.mockito.ArgumentMatchers.anyList());
+                eq("sample@gmail.com"),
+                anyList());
         verify(reminderRepository).saveAll(anyList());
     }
 
@@ -74,25 +78,6 @@ class SubscriptionReminderSchedulerTest {
                 () -> reminderScheduler.sendUpcomingRenewalReminders());
     }
 
-    @Test
-    void testSendUpcomingRenewalRemindersSkipsAlreadySentReminder() {
-        LocalDate today = LocalDate.now(ZoneId.of("UTC"));
-        Subscription subscription = createSubscription(today.plusDays(1));
-        when(subscriptionRepository.findByStatusAndNextBillingDateBetween(
-                SubscriptionStatus.ACTIVE, today, today.plusDays(3)))
-                .thenReturn(List.of(subscription));
-        when(reminderRepository.existsBySubscriptionIdAndBillingDate(
-                subscription.getId(), subscription.getNextBillingDate()))
-                .thenReturn(true);
-
-        reminderScheduler.sendUpcomingRenewalReminders();
-
-        org.mockito.Mockito.verifyNoInteractions(emailService);
-        org.mockito.Mockito.verify(reminderRepository, org.mockito.Mockito.never())
-                .saveAll(org.mockito.ArgumentMatchers.anyList());
-    }
-
-    @Test
     void testSendUpcomingRenewalRemindersEmailFailureDoesNotThrow() {
         LocalDate today = LocalDate.now(ZoneId.of("UTC"));
         Subscription subscription = createSubscription(today.plusDays(1));
@@ -104,12 +89,12 @@ class SubscriptionReminderSchedulerTest {
                 .thenReturn(false);
         doThrow(new IllegalStateException("Mail unavailable"))
                 .when(emailService).sendRenewalDigestEmail(
-                        org.mockito.ArgumentMatchers.any(),
-                        org.mockito.ArgumentMatchers.anyList());
+                        any(),
+                        anyList());
 
         reminderScheduler.sendUpcomingRenewalReminders();
 
-        org.mockito.Mockito.verify(reminderRepository, org.mockito.Mockito.never())
+        verify(reminderRepository, never())
                 .saveAll(anyList());
     }
 

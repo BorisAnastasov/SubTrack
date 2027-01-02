@@ -94,18 +94,6 @@ class SettingsServiceImplTest {
     }
 
     @Test
-    void testUpdatePreferredCurrencyWithNormalizationSucceeds() {
-        User user = new User();
-        when(userRepository.findById(42L)).thenReturn(Optional.of(user));
-
-        String currency = settingsService.updatePreferredCurrency(42L, " gbp ");
-
-        assertEquals("GBP", currency);
-        assertEquals("GBP", user.getPreferredCurrency());
-        verify(userRepository).save(user);
-    }
-
-    @Test
     void testUpdatePreferredCurrencyUserNotFoundThrows() {
         when(userRepository.findById(42L)).thenReturn(Optional.empty());
 

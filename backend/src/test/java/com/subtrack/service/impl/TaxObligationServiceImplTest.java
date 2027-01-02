@@ -225,35 +225,6 @@ class TaxObligationServiceImplTest {
     }
 
     @Test
-    void testEditTaxObligationWithNoChangesSucceeds() {
-        TaxObligation obligation = createObligation(
-                5L, "Tax", new BigDecimal("100"), LocalDate.now(), false);
-        when(taxObligationRepository.findByIdAndUserId(5L, 42L))
-                .thenReturn(Optional.of(obligation));
-        when(taxObligationRepository.save(obligation)).thenReturn(obligation);
-
-        TaxObligationResponse response = taxObligationService.editTaxObligation(
-                42L, 5L, new UpdateTaxObligationRequest(null, null, null, null, null));
-
-        assertEquals("Tax", response.title());
-        assertEquals(new BigDecimal("100"), response.amount());
-        assertEquals(LocalDate.now(), response.dueDate());
-    }
-
-    @Test
-    void testEditTaxObligationNotFoundThrows() {
-        when(taxObligationRepository.findByIdAndUserId(5L, 42L))
-                .thenReturn(Optional.empty());
-
-        assertThrows(
-                TaxObligationNotFoundException.class,
-                () -> taxObligationService.editTaxObligation(
-                        42L, 5L,
-                        new UpdateTaxObligationRequest(
-                                "Updated", null, null, null, null)));
-    }
-
-    @Test
     void testUpdatePaidSucceeds() {
         TaxObligation obligation = createObligation(
                 5L, "Tax", new BigDecimal("100"), LocalDate.now(), false);

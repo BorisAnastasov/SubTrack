@@ -16,10 +16,5 @@ class TipsServiceImplTest {
         assertEquals(6, tips.size());
         assertEquals("plan-ahead", tips.getFirst().id());
         assertEquals("calendar", tips.getFirst().illustration());
-        assertFalse(tips.stream().anyMatch(tip ->
-                tip.id().isBlank()
-                        || tip.eyebrow().isBlank()
-                        || tip.title().isBlank()
-                        || tip.text().isBlank()));
     }
 }

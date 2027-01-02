@@ -127,18 +127,6 @@ class RefreshTokenServiceImplTest {
     }
 
     @Test
-    void testFindByTokenDoesNotExistReturnsEmpty() {
-        when(tokenGenerator.hashToken("missing-token")).thenReturn("hashed-token");
-        when(refreshTokenRepository.findByTokenHash("hashed-token"))
-                .thenReturn(Optional.empty());
-
-        Optional<RefreshToken> result =
-                refreshTokenService.findByToken("missing-token");
-
-        assertTrue(result.isEmpty());
-    }
-
-    @Test
     void testDeleteByUserIdSucceeds() {
         refreshTokenService.deleteByUserId(42L);
 

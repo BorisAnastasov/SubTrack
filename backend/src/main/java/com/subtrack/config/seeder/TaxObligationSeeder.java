@@ -48,6 +48,30 @@ public class TaxObligationSeeder {
                     thisMonthLater, 7, false);
             seedObligation(user, "Monthly income tax advance", "175.00",
                     monthStart.plusDays(Math.min(4, monthEnd.getDayOfMonth() - 1)), 5, true);
+            seedObligation(user, "Last year's income tax balance", "275.00",
+                    today.minusDays(330), 14, true);
+            seedObligation(user, "Freelance income tax installment", "420.00",
+                    today.minusDays(95), 10, true);
+            seedObligation(user, "Unpaid quarterly estimate", "385.00",
+                    today.minusDays(32), 7, false);
+            seedObligation(user, "Late filing fee", "35.00",
+                    today.minusDays(18), 3, false);
+            seedObligation(user, "Health insurance contribution", "112.50",
+                    today.minusDays(4), 5, false);
+            seedObligation(user, "Current quarter tax estimate", "465.00",
+                    today.plusDays(12), 10, false);
+            seedObligation(user, "Vehicle registration fee", "74.00",
+                    today.plusDays(24), 7, false);
+            seedObligation(user, "Property tax installment two", "240.00",
+                    today.plusDays(48), 14, false);
+            seedObligation(user, "Annual accountant fee", "180.00",
+                    today.plusDays(76), 14, true);
+            seedObligation(user, "Local business license", "95.00",
+                    today.plusDays(110), 21, false);
+            seedObligation(user, "Next year's tax prepayment", "520.00",
+                    today.plusDays(185), 30, false);
+            seedObligation(user, "Completed tax return payment", "198.75",
+                    today.minusDays(210), 7, true);
         }
     }
 

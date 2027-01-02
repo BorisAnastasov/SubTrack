@@ -188,6 +188,11 @@ Use a real SMTP provider and verified sender address for registration, verificat
 
    Open `http://localhost:5173`. Vite proxies `/api` requests to the backend.
 
+On a fresh database, the backend seeds the `demo@subtrack.com` account with password
+`password123`. Its sample data includes 32 subscriptions and 28 tax obligations, with
+multiple billing cycles, currencies, statuses, and past and upcoming payment dates.
+Seeded records are added when missing; existing user data is not deleted.
+
 ## Build and test
 
 Run backend tests and quality checks:

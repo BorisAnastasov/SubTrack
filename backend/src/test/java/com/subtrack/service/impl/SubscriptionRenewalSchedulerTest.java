@@ -19,6 +19,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -63,7 +64,7 @@ class SubscriptionRenewalSchedulerTest {
 
         renewalScheduler.advanceDueBillingDates();
 
-        verify(subscriptionRepository, org.mockito.Mockito.never()).saveAll(anyList());
+        verify(subscriptionRepository, never()).saveAll(anyList());
     }
 
     private Subscription createSubscription(BillingCycle cycle, LocalDate billingDate) {

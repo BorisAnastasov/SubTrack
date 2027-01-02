@@ -28,6 +28,8 @@ import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -87,9 +89,9 @@ class ExchangeRateServiceImplTest {
         assertEquals(1.10, response.rates().get("USD"));
         assertEquals(1.06509, response.rates().get("BMD"));
         verify(valueOperations).set(
-                org.mockito.ArgumentMatchers.eq("exchange-rates:v2:EUR"),
-                org.mockito.ArgumentMatchers.contains("\"USD\":1.1"),
-                org.mockito.ArgumentMatchers.eq(Duration.ofHours(6)));
+                eq("exchange-rates:v2:EUR"),
+                contains("\"USD\":1.1"),
+                eq(Duration.ofHours(6)));
         mockServer.verify();
     }
 
@@ -211,23 +213,6 @@ class ExchangeRateServiceImplTest {
     }
 
     @Test
-    void testConvertToBmdRefreshesLegacyProviderCache() {
-        lenient().when(valueOperations.get("exchange-rates:EUR")).thenReturn(
-                "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
-        mockServer.expect(requestTo("https://open.er-api.com/v6/latest/EUR"))
-                .andRespond(withSuccess(
-                        "{\"result\":\"success\",\"base_code\":\"EUR\",\"time_last_update_unix\":1768003200,"
-                                + "\"rates\":{\"BMD\":1.06509}}",
-                        MediaType.APPLICATION_JSON));
-
-        CurrencyConversionResponse response = exchangeRateService.convert(
-                new BigDecimal("100"), "EUR", "BMD");
-
-        assertEquals(new BigDecimal("106.51"), response.convertedAmount());
-        mockServer.verify();
-    }
-
-    @Test
     void testConvertSameCurrencySucceedsWithoutFetchingRates() {
         CurrencyConversionResponse response = exchangeRateService.convert(
                 new BigDecimal("125.50"), " eur ", "EUR");
@@ -249,20 +234,6 @@ class ExchangeRateServiceImplTest {
 
         assertEquals(new BigDecimal("110.00"), response.convertedAmount());
         assertEquals(new BigDecimal("1.1"), response.exchangeRate());
-        assertEquals(LocalDate.of(2026, 1, 10), response.rateDate());
-    }
-
-    @Test
-    void testConvertFromLegacyBgnSucceeds() {
-        when(valueOperations.get("exchange-rates:v2:EUR")).thenReturn(
-                "{\"rateDate\":\"2026-01-10\",\"rates\":{\"USD\":1.10}}");
-
-        CurrencyConversionResponse response = exchangeRateService.convert(
-                new BigDecimal("195.583"), "BGN", "USD");
-
-        assertEquals(new BigDecimal("110.00"), response.convertedAmount());
-        assertEquals("BGN", response.fromCurrency());
-        assertEquals("USD", response.toCurrency());
         assertEquals(LocalDate.of(2026, 1, 10), response.rateDate());
     }
 

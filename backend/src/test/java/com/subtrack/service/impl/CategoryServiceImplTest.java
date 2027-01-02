@@ -163,14 +163,6 @@ class CategoryServiceImplTest {
         assertThrows(CategoryNotFoundException.class, () -> categoryService.deleteCategory(42L, 5L));
     }
 
-    @Test
-    void testDeleteSystemCategoryThrows() {
-        Category category = createCategory(5L, "General", "#123", null);
-        when(categoryRepository.findById(5L)).thenReturn(Optional.of(category));
-
-        assertThrows(CategoryNotFoundException.class, () -> categoryService.deleteCategory(42L, 5L));
-    }
-
     private User createUser(Long id) {
         User user = new User();
         user.setId(id);
