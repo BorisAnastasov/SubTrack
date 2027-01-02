@@ -133,14 +133,14 @@ export function SubscriptionsPage({ auth }) {
           status: statusFilter === "ALL" ? null : statusFilter,
           categoryId: categoryFilter === "ALL" ? null : Number(categoryFilter),
           billingCycle: cycleFilter === "ALL" ? null : cycleFilter,
-          sortBy: {
+          subscriptionSortBy: {
             date: "NEXT_DATE",
             name: "NAME",
             status: "STATUS",
             category: "CATEGORY",
             cycle: "BILLING_CYCLE",
           }[sortBy],
-          sortDirection,
+          directionSortBy: sortDirection,
         }),
       });
       if (isActive()) setSubscriptions(items);
