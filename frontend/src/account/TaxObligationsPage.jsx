@@ -153,7 +153,7 @@ export function TaxObligationsPage({ auth }) {
           fromDate: filters.fromDate || null,
           toDate: filters.toDate || null,
           sortBy: filters.sortBy,
-          sortDirection: filters.sortDirection,
+          directionSortBy: filters.sortDirection,
         }),
       }).then((items) => {
         if (active) setObligations(items);

@@ -38,7 +38,7 @@ export function OverviewPage({ auth }) {
     Promise.all([
       subscriptionRequest("/query", auth.accessToken, {
         method: "POST",
-        body: JSON.stringify({ sortBy: "NEXT_DATE", sortDirection: "ASCENDING" }),
+        body: JSON.stringify({ subscriptionSortBy: "NEXT_DATE", directionSortBy: "ASCENDING" }),
       }),
       subscriptionRequest("/upcoming?days=30", auth.accessToken),
       currencyRequest("/rates?base=EUR", auth.accessToken),
@@ -84,7 +84,7 @@ export function OverviewPage({ auth }) {
       body: JSON.stringify({
         isPaid: false,
         sortBy: "AMOUNT",
-        sortDirection: "DESCENDING",
+        directionSortBy: "DESCENDING",
       }),
     }).then((items) => {
       if (!active) return;

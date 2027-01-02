@@ -53,15 +53,16 @@ export function TaxObligationOverview({
             <Link className="whitespace-nowrap text-[12px] font-semibold text-primary-hover no-underline hover:underline" to="/taxes">View all</Link>
           </div>
           {loadingUpcoming ? <p className="m-0 py-2 text-[12px] text-muted">Loading tax obligations…</p> : upcoming.length ? (
-            <div className="grid gap-2">
-              {upcoming.slice(0, 3).map((item) => (
-                <div className="flex items-center gap-3 rounded-[7px] border border-border p-[11px]" key={item.id}>
-                  <span className="min-w-0 flex-1">
-                    <strong className="block overflow-hidden text-ellipsis whitespace-nowrap text-[11px]">{item.title}</strong>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-2.5">
+              {upcoming.slice(0, 6).map((item) => (
+                <Link className="flex min-w-0 items-center gap-[11px] rounded-[7px] border border-border p-[11px] text-inherit no-underline" to="/taxes" key={item.id}>
+                  <span className="grid h-[37px] w-[37px] flex-none place-items-center rounded-[9px] bg-primary-tint font-bold text-primary-hover">{item.title?.slice(0, 1).toUpperCase()}</span>
+                  <span className="grid min-w-0 flex-1 gap-1 text-[11px]">
+                    <b className="overflow-hidden text-ellipsis whitespace-nowrap">{item.title}</b>
                     <small className="text-[10px] text-muted">Due {formatDate(item.dueDate)}</small>
                   </span>
                   <strong className="whitespace-nowrap text-[11px]">{formatAmount(item.amount, currency)}</strong>
-                </div>
+                </Link>
               ))}
             </div>
           ) : <p className="m-0 py-2 text-[12px] text-muted">No unpaid tax obligations due in the next 30 days.</p>}
@@ -73,15 +74,16 @@ export function TaxObligationOverview({
             <Link className="whitespace-nowrap text-[12px] font-semibold text-primary-hover no-underline hover:underline" to="/taxes">Manage</Link>
           </div>
           {loadingLargest ? <p className="m-0 py-2 text-[12px] text-muted">Loading obligations…</p> : largest.length ? (
-            <div className="grid gap-2">
+            <div className="grid grid-cols-2 gap-[9px] max-[900px]:grid-cols-1">
               {largest.slice(0, 3).map((item) => (
-                <div className="flex items-center gap-3 rounded-[7px] border border-border p-[11px]" key={item.id}>
-                  <span className="min-w-0 flex-1">
-                    <strong className="block overflow-hidden text-ellipsis whitespace-nowrap text-[11px]">{item.title}</strong>
-                    <small className="text-[10px] text-muted">Due {formatDate(item.dueDate)}</small>
+                <Link className="grid min-w-0 grid-cols-[37px_minmax(0,1fr)_auto] items-center gap-[11px] rounded-[7px] border border-border p-[11px] text-inherit no-underline" to="/taxes" key={item.id}>
+                  <span className="grid h-[37px] w-[37px] place-items-center rounded-[9px] bg-primary-tint font-bold text-primary-hover">{item.title?.slice(0, 1).toUpperCase()}</span>
+                  <span className="grid min-w-0 gap-1 text-[11px]">
+                    <b className="overflow-hidden text-ellipsis whitespace-nowrap">{item.title}</b>
+                    <small className="overflow-hidden text-ellipsis whitespace-nowrap text-[9px] text-muted">Due {formatDate(item.dueDate)}</small>
                   </span>
                   <strong className="whitespace-nowrap text-[11px]">{formatAmount(item.amount, currency)}</strong>
-                </div>
+                </Link>
               ))}
             </div>
           ) : <p className="m-0 py-2 text-[12px] text-muted">No unpaid tax obligations yet.</p>}
