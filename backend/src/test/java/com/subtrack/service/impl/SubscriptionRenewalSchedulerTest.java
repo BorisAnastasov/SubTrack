@@ -30,7 +30,7 @@ class SubscriptionRenewalSchedulerTest {
     private SubscriptionRepository subscriptionRepository;
 
     @InjectMocks
-    private SubscriptionRenewalScheduler renewalScheduler;
+    private SubscriptionRenewalSchedulerImpl renewalScheduler;
 
     @BeforeEach
     void setUp() {

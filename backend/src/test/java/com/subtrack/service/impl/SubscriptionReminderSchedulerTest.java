@@ -42,7 +42,7 @@ class SubscriptionReminderSchedulerTest {
     private EmailService emailService;
 
     @InjectMocks
-    private SubscriptionReminderScheduler reminderScheduler;
+    private SubscriptionReminderSchedulerImpl reminderScheduler;
 
     @BeforeEach
     void setUp() {
